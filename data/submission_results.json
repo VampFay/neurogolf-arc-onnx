@@ -3,7 +3,7 @@
     "solved": 30,
     "total": 400,
     "total_score": 592.4313713876302,
-    "elapsed_sec": 70.57481503486633,
+    "elapsed_sec": 71.00890302658081,
     "breakdown": {
       "kronecker": 1,
       "golf_flood_fill": 2,

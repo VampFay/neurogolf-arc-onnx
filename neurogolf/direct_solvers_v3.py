@@ -12,15 +12,15 @@ Patterns observed in unsolved tasks:
 - Output = top-K rows of input
 """
 from __future__ import annotations
-from typing import Optional
+
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-from .solvers.base import Solver
+
 from . import arc_data
-from .constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from .constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from .exploit_solvers import _make_model
+from .solvers.base import Solver
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -143,40 +143,39 @@ class TileMirrorSolver(Solver):
                         tiled[r*in_h:(r+1)*in_h, c*in_w:(c+1)*in_w] = pfn(inp, r, c)
                 if not np.array_equal(tiled, out):
                     ok = False; break
-            if ok:
+            if ok and pname == "mirror_cols":
                 # Build ONNX — complex. For now, just handle mirror_cols and mirror_rows
                 # via Slice + Concat
-                if pname == "mirror_cols":
-                    nodes = []
-                    # Slice input to actual size
-                    nodes.append(h.make_node("Constant", [], ["cs"], value=h.make_tensor("csv", TensorProto.INT64, [4], [0,0,0,0])))
-                    nodes.append(h.make_node("Constant", [], ["ce"], value=h.make_tensor("cev", TensorProto.INT64, [4], [1,NUM_COLORS,in_h,in_w])))
-                    nodes.append(h.make_node("Constant", [], ["ca"], value=h.make_tensor("cav", TensorProto.INT64, [4], [0,1,2,3])))
-                    nodes.append(h.make_node("Slice", [INPUT_NAME, "cs", "ce", "ca"], ["base"]))
-                    # Flip lr
-                    nodes.append(h.make_node("Constant", [], ["fs"], value=h.make_tensor("fsv", TensorProto.INT64, [1], [in_w-1])))
-                    nodes.append(h.make_node("Constant", [], ["fe"], value=h.make_tensor("fev", TensorProto.INT64, [1], [-in_w-1])))
-                    nodes.append(h.make_node("Constant", [], ["ft"], value=h.make_tensor("ftv", TensorProto.INT64, [1], [-1])))
-                    nodes.append(h.make_node("Constant", [], ["fa"], value=h.make_tensor("fav", TensorProto.INT64, [1], [3])))
-                    nodes.append(h.make_node("Slice", ["base", "fs", "fe", "fa", "ft"], ["flip"]))
-                    # Concat base + flip n_w times
-                    prev = "base"
-                    for i in range(n - 1):
-                        new = f"c{i}"
-                        nodes.append(h.make_node("Concat", [prev, "flip" if i % 2 == 0 else "base"],
-                                                 [new], axis=3))
-                        prev = new
-                    # Pad to (1,10,30,30)
-                    pad_b = MAX_GRID - out_h
-                    pad_r = MAX_GRID - out_w
-                    if pad_b == 0 and pad_r == 0:
-                        nodes.append(h.make_node("Identity", [prev], [OUTPUT_NAME]))
-                    else:
-                        pads = [0, 0, 0, 0, 0, 0, pad_b, pad_r]
-                        nodes.append(h.make_node("Constant", [], ["pv"], value=h.make_tensor("pvv", TensorProto.INT64, [8], pads)))
-                        nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [1], [0.0])))
-                        nodes.append(h.make_node("Pad", [prev, "pv", "pvv2"], [OUTPUT_NAME], mode="constant"))
-                    return _make_model(nodes)
+                nodes = []
+                # Slice input to actual size
+                nodes.append(h.make_node("Constant", [], ["cs"], value=h.make_tensor("csv", TensorProto.INT64, [4], [0,0,0,0])))
+                nodes.append(h.make_node("Constant", [], ["ce"], value=h.make_tensor("cev", TensorProto.INT64, [4], [1,NUM_COLORS,in_h,in_w])))
+                nodes.append(h.make_node("Constant", [], ["ca"], value=h.make_tensor("cav", TensorProto.INT64, [4], [0,1,2,3])))
+                nodes.append(h.make_node("Slice", [INPUT_NAME, "cs", "ce", "ca"], ["base"]))
+                # Flip lr
+                nodes.append(h.make_node("Constant", [], ["fs"], value=h.make_tensor("fsv", TensorProto.INT64, [1], [in_w-1])))
+                nodes.append(h.make_node("Constant", [], ["fe"], value=h.make_tensor("fev", TensorProto.INT64, [1], [-in_w-1])))
+                nodes.append(h.make_node("Constant", [], ["ft"], value=h.make_tensor("ftv", TensorProto.INT64, [1], [-1])))
+                nodes.append(h.make_node("Constant", [], ["fa"], value=h.make_tensor("fav", TensorProto.INT64, [1], [3])))
+                nodes.append(h.make_node("Slice", ["base", "fs", "fe", "fa", "ft"], ["flip"]))
+                # Concat base + flip n_w times
+                prev = "base"
+                for i in range(n - 1):
+                    new = f"c{i}"
+                    nodes.append(h.make_node("Concat", [prev, "flip" if i % 2 == 0 else "base"],
+                                             [new], axis=3))
+                    prev = new
+                # Pad to (1,10,30,30)
+                pad_b = MAX_GRID - out_h
+                pad_r = MAX_GRID - out_w
+                if pad_b == 0 and pad_r == 0:
+                    nodes.append(h.make_node("Identity", [prev], [OUTPUT_NAME]))
+                else:
+                    pads = [0, 0, 0, 0, 0, 0, pad_b, pad_r]
+                    nodes.append(h.make_node("Constant", [], ["pv"], value=h.make_tensor("pvv", TensorProto.INT64, [8], pads)))
+                    nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [1], [0.0])))
+                    nodes.append(h.make_node("Pad", [prev, "pv", "pvv2"], [OUTPUT_NAME], mode="constant"))
+                return _make_model(nodes)
                 # For other patterns, fall through and skip (too complex for now)
         return None
 
@@ -235,7 +234,7 @@ class FirstRowBroadcastSolver(Solver):
         # Build via Slice (take row 0) + Tile
         nodes = []
         # Slice to take row 0 of input (full width = in_w)
-        in_h, in_w = pairs[0][0].shape
+        _in_h, in_w = pairs[0][0].shape
         nodes.append(h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [4], [0,0,0,0])))
         nodes.append(h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [4], [1,NUM_COLORS,1,in_w])))
         nodes.append(h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [4], [0,1,2,3])))
@@ -269,7 +268,7 @@ class FirstColBroadcastSolver(Solver):
             if inp.shape[0] != out_h: return None
             if out.shape != (out_h, out_w): return None
             if not np.array_equal(np.tile(inp[:, :1], (1, out_w)), out): return None
-        in_h, in_w = pairs[0][0].shape
+        in_h, _in_w = pairs[0][0].shape
         nodes = []
         nodes.append(h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [4], [0,0,0,0])))
         nodes.append(h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [4], [1,NUM_COLORS,in_h,1])))

@@ -8,17 +8,21 @@ etc., and onnxscript converts it to a valid ONNX model.
 This bypasses the "Python solver → ONNX pattern match" pipeline and lets the LLM
 express ONNX operations directly.
 """
-import sys, os, json, time, re, subprocess, tempfile
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import numpy as np
-import onnx
-import onnxruntime as ort
+import json
+import os
+import sys
+import time
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+import numpy as np
+import onnxruntime as ort
 from llm_solve_tasks import call_zai_chat, extract_python_code, grid_to_ascii
+
+from neurogolf import arc_data, faithful_scorer, validator
 
 
 def build_onnxscript_prompt(task_id, pairs):
@@ -115,13 +119,13 @@ def execute_onnxscript_code(code, input_grid):
         from onnxscript.onnx_opset import opset17 as op
         ns["op"] = op
         # Execute the code
-        exec(code, ns)
+        exec(code, ns)  # noqa: S102
         if "solve" not in ns or "model" not in ns:
             return False, "missing solve or model", None
         model = ns["model"]
         # Run the model on the input
         sess = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
-        from neurogolf.arc_data import grid_to_onehot, onehot_to_grid
+        from neurogolf.arc_data import grid_to_onehot
         inp_oh = grid_to_onehot(input_grid.tolist() if hasattr(input_grid, 'tolist') else input_grid)
         out = sess.run(None, {"input": inp_oh})[0]
         return True, model, out
@@ -135,9 +139,9 @@ def verify_onnxscript_solution(code, pairs):
         ns = {"np": np, "onnxscript": __import__("onnxscript")}
         from onnxscript.onnx_opset import opset17 as op
         ns["op"] = op
-        exec(code, ns)
+        exec(code, ns)  # noqa: S102
         if "model" not in ns:
-            return False, f"no model defined", None
+            return False, "no model defined", None
         model = ns["model"]
         sess = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
         from neurogolf.arc_data import grid_to_onehot, onehot_to_grid
@@ -181,7 +185,7 @@ def solve_task_with_onnxscript(task_id, max_attempts=2):
 
 def main():
     """Run onnxscript LLM solver on unsolved tasks."""
-    with open("/home/z/my-project/data/final_unified_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_unified_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -190,7 +194,7 @@ def main():
     BATCH = 20
     MAX_WORKERS = 2
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     newly_solved = 0
     new_score = 0.0
     breakdown = {}
@@ -243,7 +247,7 @@ def main():
                         except Exception as e:
                             print(f"  [ERR] task {tid}: {e}")
                     else:
-                        err = result.get("error", "unknown")[:60]
+                        pass
                         # print(f"  [FAIL] task {result['task_id']}: {err}")
         
         elapsed = time.time() - t0
@@ -254,7 +258,7 @@ def main():
             print("  Stopping after 4 minutes to leave time for validation.")
             break
     
-    print(f"\n=== LLM-onnxscript Stage Summary ===")
+    print("\n=== LLM-onnxscript Stage Summary ===")
     print(f"Newly solved: {newly_solved}")
     print(f"New score: {new_score:.2f}")
     print(f"Breakdown: {breakdown}")

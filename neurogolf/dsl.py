@@ -15,15 +15,21 @@ the intermediate tensor.
 """
 from __future__ import annotations
 
-from typing import Callable, Sequence
+from collections.abc import Callable
 
 import numpy as np
 import onnx
 import onnx.helper
 from onnx import TensorProto, numpy_helper
 
-from .constants import IO_SHAPE, INPUT_NAME, OUTPUT_NAME, MAX_GRID, NUM_COLORS, BANNED_OPS
-
+from .constants import (
+    BANNED_OPS,
+    INPUT_NAME,
+    IO_SHAPE,
+    MAX_GRID,
+    NUM_COLORS,
+    OUTPUT_NAME,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -127,7 +133,7 @@ def validate_model_structure(model: onnx.ModelProto) -> tuple[bool, str]:
         return False, f"File too large: {sz} bytes > 1.44MB"
     try:
         onnx.checker.check_model(model)
-    except Exception as e:
+    except (onnx.checker.ValidationError, ValueError, TypeError, RuntimeError) as e:
         return False, f"onnx.checker: {e}"
     return True, "OK"
 
@@ -246,53 +252,46 @@ def chain(models: list[onnx.ModelProto]) -> onnx.ModelProto:
     # Merge all nodes/initializers into one graph, renaming intermediates.
     all_nodes: list[onnx.NodeProto] = []
     all_inits: list[onnx.TensorProto] = []
-    seen_init_names: set[str] = set()
     current_input = INPUT_NAME
+    bump_outputs = {"_ba", "_bb", "_bc"}
     for i, m in enumerate(models):
-        # Rename initializers to avoid clashes
         prefix = f"m{i}_"
+        init_names = {init.name for init in m.graph.initializer}
         for init in m.graph.initializer:
-            new_name = prefix + init.name
             new_init = onnx.TensorProto()
             new_init.CopyFrom(init)
-            new_init.name = new_name
+            new_init.name = prefix + init.name
             all_inits.append(new_init)
-            seen_init_names.add(new_name)
 
-        # Rename nodes
+        node_outputs = {
+            out
+            for node in m.graph.node
+            for out in node.output
+            if out != OUTPUT_NAME and out not in bump_outputs
+        }
         for node in m.graph.node:
+            if set(node.output).issubset(bump_outputs):
+                continue
             new_node = onnx.NodeProto()
             new_node.CopyFrom(node)
-            # Rename inputs
             new_inputs = []
-            for inp in list(new_node.input):
+            for inp in new_node.input:
                 if inp == INPUT_NAME:
                     new_inputs.append(current_input)
-                elif inp in seen_init_names:
-                    # already prefixed
-                    new_inputs.append(inp)
-                elif any(init.name == inp for init in m.graph.initializer):
-                    # this is an initializer in this model — needs prefix
+                elif inp in init_names or inp in node_outputs:
                     new_inputs.append(prefix + inp)
                 else:
                     new_inputs.append(inp)
-            new_inputs = [prefix + inp if any(init.name == inp for init in m.graph.initializer) else
-                          (current_input if inp == INPUT_NAME else inp)
-                          for inp in new_node.input]
             new_node.input[:] = new_inputs
 
-            # Rename outputs
-            new_outputs = []
-            for out in list(new_node.output):
-                if out == OUTPUT_NAME:
-                    new_outputs.append(f"mid_{i}" if i < len(models) - 1 else OUTPUT_NAME)
-                else:
-                    new_outputs.append(prefix + out)
-            new_node.output[:] = new_outputs
-
+            new_node.output[:] = [
+                (f"mid_{i}" if i < len(models) - 1 else OUTPUT_NAME)
+                if out == OUTPUT_NAME
+                else prefix + out
+                for out in new_node.output
+            ]
             all_nodes.append(new_node)
 
-        # Update current_input for next model
         if i < len(models) - 1:
             current_input = f"mid_{i}"
 
@@ -426,7 +425,7 @@ def conv_stack(layers: list[tuple[np.ndarray, np.ndarray | None, str | None]]) -
             all_inits.append(_make_initializer(b_name, B.astype(np.float32)))
             node_inputs.append(b_name)
 
-        out_C, in_C, kH, kW = W.shape
+        _out_C, _in_C, kH, kW = W.shape
         pad_h = kH // 2
         pad_w = kW // 2
         conv_out = f"conv{i}"

@@ -354,9 +354,9 @@ Based on the team's current state (30/400 solved, score 592.43) and the pipeline
 - **Greenblatt 2024**: "Getting 50% (SoTA) on ARC-AGI with GPT-4o" — https://github.com/rgreenblatt/arc_draw_more_samples_pub
 - **Berman 2024**: "Evolutionary Test-time Compute" — 53.6% on ARC-AGI-Pub
 - **ARC-AGI leaderboard**: https://arcprize.org/leaderboard
-- **Local research files** (already gathered): `/home/z/my-project/data/research_*.md` — 2,359 lines covering ARC taxonomy, ONNX minimization, LLM synthesis, codebase audit
-- **Existing codebase**: `/home/z/my-project/neurogolf/` — DSL, solvers, validator, build_submission
-- **Existing submission**: `/home/z/my-project/download/submission.zip` — 30 tasks, score 592.43
+- **Local research files** (already gathered): `data/research_*.md` — 2,359 lines covering ARC taxonomy, ONNX minimization, LLM synthesis, codebase audit
+- **Existing codebase**: `neurogolf/` — DSL, solvers, validator, build_submission
+- **Existing submission**: `download/submission.zip` — 30 tasks, score 592.43
 
 ---
 

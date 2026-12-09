@@ -5,18 +5,37 @@ sequence of DSL operations that transpile to ONNX.
 The LLM is constrained to output JSON with a list of DSL operations.
 We parse the JSON, build the ONNX, and verify.
 """
-import sys, os, json, time, re, subprocess
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import numpy as np
-import onnx
-import onnxruntime as ort
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import json
+import os
+import re
+import subprocess
+import sys
+import time
 
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-from neurogolf.exploit_solvers import _make_model
-from dsl_transpiler import Transpiler, py_color_map, py_crop, py_pad_to, py_flip_lr, py_flip_ud, py_rot180, py_transpose, py_rot90, py_rot270, py_scale_up, py_scale_down, py_tile, py_repeat_rows, py_repeat_cols
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np
+from dsl_transpiler import (
+    Transpiler,
+    py_color_map,
+    py_crop,
+    py_flip_lr,
+    py_flip_ud,
+    py_pad_to,
+    py_repeat_cols,
+    py_repeat_rows,
+    py_rot90,
+    py_rot180,
+    py_rot270,
+    py_scale_down,
+    py_scale_up,
+    py_tile,
+    py_transpose,
+)
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import MAX_GRID
 
 
 def grid_to_ascii(grid):
@@ -85,9 +104,11 @@ def call_zai_chat(prompt, max_retries=2):
             # Remove stale output file
             if os.path.exists(output_file):
                 os.remove(output_file)
+            with open(tmp_file) as pf:
+                prompt_text = pf.read()
             result = subprocess.run(
-                ["z-ai", "chat", "--prompt", open(tmp_file).read(), "--output", output_file],
-                capture_output=True, text=True, timeout=30
+                ["z-ai", "chat", "--prompt", prompt_text, "--output", output_file],
+                capture_output=True, text=True, timeout=30, check=False
             )
             if os.path.exists(output_file):
                 with open(output_file) as f:
@@ -270,7 +291,7 @@ def solve_task_dsl(task_id, max_attempts=2):
     for attempt in range(max_attempts):
         prompt = build_dsl_prompt(task_id, pairs)
         if attempt > 0:
-            prompt += f"\n\nPrevious attempt failed. Try a different approach."
+            prompt += "\n\nPrevious attempt failed. Try a different approach."
         response = call_zai_chat(prompt)
         if not response: continue
         parsed = parse_dsl_response(response)
@@ -289,7 +310,7 @@ def solve_task_dsl(task_id, max_attempts=2):
                 # Build ONNX
                 model = build_dsl_onnx(operations, in_h, in_w)
                 return {"task_id": task_id, "success": True, "model": model, "operations": operations}
-        except Exception as e:
+        except Exception:
             continue
     return {"task_id": task_id, "success": False, "error": "all attempts failed"}
 
@@ -297,7 +318,7 @@ def solve_task_dsl(task_id, max_attempts=2):
 def main():
     """Run DSL solver on unsolved tasks with 2s delay, max_attempts=2, 5-min timeout."""
     # Load the LATEST results (final_comprehensive, not final_unified)
-    results_file = "/home/z/my-project/data/final_comprehensive_results.json"
+    results_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_comprehensive_results.json")
     with open(results_file) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
@@ -307,11 +328,11 @@ def main():
     BATCH = 50
     to_solve = unsolved[:BATCH]
     print(f"Processing first {len(to_solve)} tasks: {to_solve}")
-    print(f"Settings: max_attempts=2, 2s delay between calls, 5-min timeout")
+    print("Settings: max_attempts=2, 2s delay between calls, 5-min timeout")
     print()
     
     import zipfile
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     newly_solved = 0
     new_score = 0.0
     breakdown = {}
@@ -356,7 +377,7 @@ def main():
                     breakdown[first_op] = breakdown.get(first_op, 0) + 1
                     print(f" ✓ SOLVED (first_op={first_op}, score={e['score']:.2f}, ops={len(ops)})", flush=True)
                 else:
-                    print(f" ineligible after stripping", flush=True)
+                    print(" ineligible after stripping", flush=True)
             except Exception as e:
                 print(f" error: {e}", flush=True)
         else:
@@ -364,7 +385,7 @@ def main():
             print(f" ✗ failed ({err})", flush=True)
     
     elapsed = time.time() - t0
-    print(f"\n=== DSL Solver Summary ===")
+    print("\n=== DSL Solver Summary ===")
     print(f"Time: {elapsed:.1f}s ({elapsed/60:.1f} min)")
     print(f"Tasks attempted: {i+1}")
     print(f"Newly solved: {newly_solved}")

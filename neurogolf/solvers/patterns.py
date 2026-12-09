@@ -11,17 +11,15 @@ Covers common ARC transformations:
 """
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import onnx
 import onnx.helper as h
 from onnx import TensorProto
 
-from .base import Solver
 from .. import dsl
 from ..arc_data import get_pairs
-from ..constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from ..constants import INPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS, OUTPUT_NAME
+from .base import Solver
 
 
 def _make_simple_model(nodes, initializers=None, name="neurogolf"):
@@ -51,7 +49,7 @@ class MirrorConcatSolver(Solver):
     """
     name = "mirror_concat"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Try various mirror+concat patterns
         # Pattern 1: out = [input | fliplr(input)] (concat along cols, input first)
@@ -114,7 +112,7 @@ def _mirror_concat_model(pattern: str) -> onnx.ModelProto:
         concat_axis = 2
 
     # Determine concat order
-    if pattern.endswith("_in_flip") or pattern.endswith("_in_in"):
+    if pattern.endswith(("_in_flip", "_in_in")):
         # input first, then flipped (or input, input)
         second = "flipped" if "flip" in pattern else INPUT_NAME
         nodes.append(h.make_node("Concat", [INPUT_NAME, second], ["concatenated"], axis=concat_axis))
@@ -149,7 +147,7 @@ class ColorCountSolver(Solver):
     """
     name = "color_count"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine the rule: out_color, out_axis, count_source_color
         rule = None
@@ -195,7 +193,7 @@ def _color_count_model(rule) -> onnx.ModelProto:
     """Build a model that outputs a row/col of color out_c with length = count.
     Limited implementation: works only for count_color (out_c == source_c).
     """
-    out_c, axis, count_source = rule
+    out_c, _axis, count_source = rule
     if count_source[0] != "count_color" or count_source[1] != out_c:
         return None  # Too complex for now
     # We need to count cells of color out_c in input and output that many cells of out_c in a row/col
@@ -237,7 +235,7 @@ class ExhaustiveColorMapSolver(Solver):
     """
     name = "exhaustive_color_map"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         # Same as ColorMapSolver — already exhaustive on the global mapping.
         # We'll try a different variant: color map + 1 bias term to handle
         # cases where the mapping has cycles.
@@ -275,7 +273,7 @@ class FillBorderSolver(Solver):
     """
     name = "fill_border"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine the border color
         border_color = None
@@ -286,7 +284,6 @@ class FillBorderSolver(Solver):
             if H < 3 or W < 3:
                 return None
             # Check: output = input except border cells are all the same color
-            diff = (inp != out)
             # Border mask: row 0, row H-1, col 0, col W-1
             border_mask = np.zeros_like(inp, dtype=bool)
             border_mask[0, :] = True
@@ -346,7 +343,7 @@ class PaletteSolver(Solver):
     """
     name = "palette"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         from itertools import permutations
         pairs = get_pairs(task)
         for inp, out in pairs:
@@ -388,7 +385,7 @@ class MaxColorSolver(Solver):
     """
     name = "max_color"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         # Too complex for static-shape ONNX (requires argmax over color counts).
         # Skip.
         return None

@@ -8,17 +8,17 @@ validator's crop uses the expected output dims — so it works.
 """
 from __future__ import annotations
 
-from typing import Optional, Callable
+from collections.abc import Callable
 
 import numpy as np
 import onnx
 import onnx.helper
 from onnx import TensorProto
 
-from .base import Solver
 from .. import dsl
 from ..arc_data import get_pairs
-from ..constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from ..constants import INPUT_NAME, IO_SHAPE, MAX_GRID, OUTPUT_NAME
+from .base import Solver
 
 
 def _slice_op(input_name: str, output_name: str, axis: int, reverse: bool = False) -> onnx.NodeProto:
@@ -28,7 +28,6 @@ def _slice_op(input_name: str, output_name: str, axis: int, reverse: bool = Fals
     # Slice with negative step
     # starts = [MAX_GRID-1], ends = [-MAX_GRID-1], steps = [-1] for that axis
     # Build per-axis slice; for axes != axis, take all
-    axes = [axis]
     starts = onnx.helper.make_tensor("starts_" + output_name, TensorProto.INT64, [1], [MAX_GRID - 1])
     ends = onnx.helper.make_tensor("ends_" + output_name, TensorProto.INT64, [1], [-MAX_GRID - 1])
     steps = onnx.helper.make_tensor("steps_" + output_name, TensorProto.INT64, [1], [-1])
@@ -159,7 +158,7 @@ class GeometricTransformSolver(Solver):
     """Try each geometric transform; pick the one that matches all pairs."""
     name = "geom_transform"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for tname, model, tfn in _all_transform_models():
             ok = True
@@ -184,7 +183,7 @@ class ColorMapThenTransformSolver(Solver):
     """
     name = "color_map_then_transform"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # First, find a color map that aligns colors
         # Then check if a transform aligns positions

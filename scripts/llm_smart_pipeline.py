@@ -7,15 +7,21 @@ Strategy:
 3. Verify each Python solver instantly on all pairs
 4. Transpile working solvers to ONNX by pattern-matching numpy operations
 """
-import sys, os, json, subprocess, tempfile, time, re, traceback
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+
 import numpy as np
 
-sys.path.insert(0, "/home/z/my-project")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from neurogolf import arc_data
 
 # Output directory for working solvers
-SOLVER_DIR = "/home/z/my-project/data/llm_solvers"
+SOLVER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solvers")
 os.makedirs(SOLVER_DIR, exist_ok=True)
 
 SYSTEM_PROMPT = """You are an ARC-AGI task solver. You write Python functions that transform input grids.
@@ -63,7 +69,7 @@ def grid_to_ascii(grid, label=""):
 def pairs_to_text(pairs, max_pairs=4):
     lines = []
     for i, (inp, out) in enumerate(pairs[:max_pairs]):
-        lines.append("--- Pair {} ---".format(i+1))
+        lines.append(f"--- Pair {i+1} ---")
         lines.append(grid_to_ascii(inp.tolist(), "Input"))
         lines.append(grid_to_ascii(out.tolist(), "Output"))
         lines.append("")
@@ -74,9 +80,9 @@ def call_llm(system, user, timeout=90):
     with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
         out_path = f.name
     try:
-        result = subprocess.run(
+        subprocess.run(
             ["z-ai", "chat", "-p", user[:12000], "-s", system[:8000], "-o", out_path],
-            capture_output=True, text=True, timeout=timeout
+            capture_output=True, text=True, timeout=timeout, check=False
         )
         with open(out_path) as f:
             data = json.load(f)
@@ -88,11 +94,13 @@ def call_llm(system, user, timeout=90):
         elif isinstance(data, str):
             return data
         return None
-    except:
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
         return None
     finally:
-        try: os.unlink(out_path)
-        except: pass
+        try:
+            os.unlink(out_path)
+        except OSError:
+            pass
 
 
 def extract_code(text):
@@ -113,17 +121,17 @@ def extract_code(text):
 def verify_solver(code, pairs):
     try:
         ns = {"np": np}
-        exec(code, ns)
+        exec(code, ns)  # noqa: S102
         if "solve" not in ns: return False, "no solve function"
         fn = ns["solve"]
         for i, (inp, out) in enumerate(pairs):
             result = fn(inp.copy())
-            if result is None: return False, "pair {} None".format(i)
+            if result is None: return False, f"pair {i} None"
             result = np.array(result)
             if result.shape != out.shape:
-                return False, "pair {} shape {} vs {}".format(i, result.shape, out.shape)
+                return False, f"pair {i} shape {result.shape} vs {out.shape}"
             if not np.array_equal(result, out):
-                return False, "pair {} mismatch".format(i)
+                return False, f"pair {i} mismatch"
         return True, "OK"
     except Exception as e:
         return False, str(e)[:200]
@@ -145,14 +153,14 @@ def solve_one_task(task_id):
         ok, msg = verify_solver(code, pairs)
         if ok:
             # Save the working solver
-            with open(os.path.join(SOLVER_DIR, "task{:03d}.py".format(task_id)), "w") as f:
+            with open(os.path.join(SOLVER_DIR, f"task{task_id:03d}.py"), "w") as f:
                 f.write(code)
             return {"task_id": task_id, "filename": fname, "solved": True,
                     "attempts": attempt + 1, "message": msg}
         # Revision: feed error back
         if attempt == 0:
             user_prompt = USER_TEMPLATE.format(filename=fname, pairs_text=pairs_text) + \
-                "\n\nYour code failed: {}. Fix it.".format(msg)
+                f"\n\nYour code failed: {msg}. Fix it."
 
     return {"task_id": task_id, "filename": fname, "solved": False,
             "attempts": 2, "message": "failed"}
@@ -178,13 +186,12 @@ def run_parallel_batch(task_ids, max_workers=10):
                 else:
                     print("  -- task {:3d} ({}) failed".format(tid, result["filename"]))
             except Exception as e:
-                print("  !! task {:3d} error: {}".format(tid, str(e)[:80]))
+                print(f"  !! task {tid:3d} error: {str(e)[:80]}")
                 results.append({"task_id": tid, "solved": False, "message": str(e)[:80]})
 
     elapsed = time.time() - t0
     print("\n=== Batch Summary ===")
-    print("Solved: {}/{} in {:.1f}s ({:.1f}s/task avg)".format(
-        solved, len(task_ids), elapsed, elapsed/max(len(task_ids),1)))
+    print(f"Solved: {solved}/{len(task_ids)} in {elapsed:.1f}s ({elapsed/max(len(task_ids),1):.1f}s/task avg)")
     return results
 
 
@@ -198,7 +205,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
 
     if args.unsolved:
-        results_path = "/home/z/my-project/data/submission_results.json"
+        results_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "submission_results.json")
         if os.path.exists(results_path):
             with open(results_path) as f:
                 sub = json.load(f)
@@ -208,17 +215,16 @@ if __name__ == "__main__":
     else:
         task_ids = list(range(args.start, min(args.start + args.count, 401)))
 
-    print("Running LLM pipeline on {} tasks with {} parallel workers".format(
-        len(task_ids), args.workers))
-    print("Tasks: {}".format(task_ids[:20]), "..." if len(task_ids) > 20 else "")
+    print(f"Running LLM pipeline on {len(task_ids)} tasks with {args.workers} parallel workers")
+    print(f"Tasks: {task_ids[:20]}", "..." if len(task_ids) > 20 else "")
     print()
 
     results = run_parallel_batch(task_ids, max_workers=args.workers)
 
     # Save results
-    with open("/home/z/my-project/data/llm_pipeline_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_pipeline_results.json"), "w") as f:
         json.dump(results, f, indent=2)
 
     solved_ids = [r["task_id"] for r in results if r["solved"]]
-    print("\nSolved task IDs: {}".format(solved_ids))
-    print("Total solved: {}/{}".format(len(solved_ids), len(task_ids)))
+    print(f"\nSolved task IDs: {solved_ids}")
+    print(f"Total solved: {len(solved_ids)}/{len(task_ids)}")

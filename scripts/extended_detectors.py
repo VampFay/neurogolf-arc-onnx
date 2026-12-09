@@ -8,21 +8,24 @@ Extended detectors for specific patterns found in unsolved tasks:
 - Grid overlay: draw grid lines at intervals
 - Color count → dimension: output size depends on count of a color
 """
-import sys, os, json, time, zipfile
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
+import json
+import os
+import sys
+import time
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import onnx
 import onnx.helper as h
-from onnx import TensorProto
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-from neurogolf.exploit_solvers import _make_model
 from dsl_transpiler import (
-    Transpiler, py_color_map, py_crop, py_pad_to,
-    py_flip_lr, py_flip_ud, py_rot180, py_transpose, py_rot90, py_rot270,
-    py_scale_up, py_scale_down, py_tile, py_repeat_rows, py_repeat_cols,
+    py_color_map,
 )
+from onnx import TensorProto
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
+from neurogolf.exploit_solvers import _make_model
 
 
 def _strip_metadata(model):
@@ -123,13 +126,13 @@ def try_quilt(pairs):
 
 def try_quilt_3x3(pairs):
     """Try 3x3 quilt patterns (9 cells, each a flip/rotation of base)."""
-    if not pairs: return None
+    if not pairs: return
     in_h, in_w = pairs[0][0].shape
     out_h, out_w = pairs[0][1].shape
-    if out_h != in_h * 3 or out_w != in_w * 3: return None
+    if out_h != in_h * 3 or out_w != in_w * 3: return
     # Common 3x3 quilts: all 8 dihedral + center
     # This is complex — skip for now
-    return None
+    return
 
 
 def try_kronecker_diagonal(pairs):
@@ -473,9 +476,9 @@ def try_extend_pattern_fill(pairs):
     """If a row has a pattern in the first few cells, extend it to fill the row.
     Or if a column has a pattern, extend it.
     """
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     # Try row extension: for each row, the first non-zero cell's color fills the rest of the row
     for fill_mode in ["row_first_nonzero", "col_first_nonzero"]:
@@ -502,8 +505,8 @@ def try_extend_pattern_fill(pairs):
                 ok = False; break
         if ok:
             # Build ONNX — complex. Skip for now.
-            return None
-    return None
+            return
+    return
 
 
 # ============================================================================
@@ -695,9 +698,9 @@ def try_crop_largest_component(pairs):
 
 def try_remove_most_common_color(pairs):
     """Find the most common non-zero color in each input and set those cells to 0."""
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     # Check: for each pair, the most common non-zero color in input is removed (set to 0)
     # But "most common" varies per input — so the removed color might differ across pairs
@@ -705,7 +708,7 @@ def try_remove_most_common_color(pairs):
     # 
     # Simplification: if the same color is removed across ALL pairs, it's just color_removal (already handled)
     # Skip this detector for now — it requires dynamic color selection
-    return None
+    return
 
 
 # ============================================================================
@@ -885,9 +888,9 @@ def try_fill_enclosed(pairs):
 
 def try_draw_border_around_bbox(pairs):
     """Draw a rectangle border around the bounding box of all non-zero cells."""
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     for border_color in range(1, NUM_COLORS):
         ok = True
@@ -907,8 +910,8 @@ def try_draw_border_around_bbox(pairs):
                 ok = False; break
         if ok:
             # Build ONNX — complex (data-dependent bbox). Skip.
-            return None
-    return None
+            return
+    return
 
 
 EXTENDED_DETECTORS = [
@@ -947,7 +950,7 @@ def try_extended_detectors(task):
 
 
 def main():
-    with open("/home/z/my-project/data/final_unified_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_unified_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -956,7 +959,7 @@ def main():
     score = 0.0
     breakdown = {}
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     t0 = time.time()
     
     with zipfile.ZipFile(output_path, "a", zipfile.ZIP_DEFLATED) as zf:
@@ -974,7 +977,7 @@ def main():
                 pass
     
     elapsed = time.time() - t0
-    print(f"\n=== Extended Detectors Summary ===")
+    print("\n=== Extended Detectors Summary ===")
     print(f"Time: {elapsed:.1f}s")
     print(f"Newly solved: {solved}")
     print(f"New score: {score:.2f}")

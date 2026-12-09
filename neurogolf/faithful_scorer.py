@@ -1,15 +1,13 @@
 """neurogolf/faithful_scorer.py — Faithful scoring using onnx-tool (the grader's tool)."""
 from __future__ import annotations
-import io, math, os, zipfile
+
+import io
+import math
+import zipfile
 from contextlib import redirect_stdout
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import onnx
-import onnxruntime as ort
-from onnx import TensorProto
 
 try:
     import onnx_tool
@@ -17,7 +15,6 @@ try:
 except ImportError:
     _HAS_ONNX_TOOL = False
 
-from .constants import BANNED_OPS, INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, MAX_FILE_BYTES, NUM_COLORS
 
 
 def compute_cost_via_onnx_tool(model):
@@ -27,7 +24,7 @@ def compute_cost_via_onnx_tool(model):
     try:
         with redirect_stdout(buf):
             onnx_tool.model_profile(model, mcfg={'verbose': False})
-    except Exception:
+    except (RuntimeError, ValueError, TypeError, AttributeError, KeyError, OSError):
         return {"params": 0, "memory_bytes": 0, "cost": 0, "score": 1.0}
     output = buf.getvalue()
     for line in output.strip().split('\n'):
@@ -78,7 +75,7 @@ def validate_submission(zip_path):
                     total_score += ci.get("score", 0)
                 else:
                     n_fail += 1
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 results[name] = {"error": str(e)}
                 n_fail += 1
     return {"n_files": len(results), "n_ok": n_ok, "n_fail": n_fail,

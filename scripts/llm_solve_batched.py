@@ -1,16 +1,24 @@
 """Run LLM solver on unsolved tasks in small batches to avoid rate limits."""
-import sys, os, json, time, re
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import numpy as np
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from neurogolf import arc_data
+
 from llm_solve_tasks import (
-    build_prompt, build_revision_prompt, call_zai_chat,
-    extract_python_code, verify_solver
+    build_prompt,
+    build_revision_prompt,
+    call_zai_chat,
+    extract_python_code,
+    verify_solver,
 )
 
-OUTPUT_DIR = "/home/z/my-project/data/llm_solvers"
+from neurogolf import arc_data
+
+OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solvers")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 
@@ -41,7 +49,7 @@ def solve_one_task(task_id, max_attempts=2):
 
 def main():
     # Load unsolved
-    with open("/home/z/my-project/data/unified_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "unified_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     
@@ -100,7 +108,7 @@ def main():
     
     elapsed = time.time() - t0
     newly_solved = len(results["solved"]) - len(already_solved)
-    print(f"\n=== Final Results ===")
+    print("\n=== Final Results ===")
     print(f"Total time: {elapsed:.1f}s ({elapsed/60:.1f} min)")
     print(f"Newly solved: {newly_solved}/{len(to_solve)}")
     print(f"Total LLM-solved: {len(results['solved'])}")

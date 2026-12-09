@@ -4,8 +4,6 @@ neurogolf/arc_data.py — Load and manipulate ARC-AGI task data.
 from __future__ import annotations
 
 import json
-import os
-import glob
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +11,7 @@ import numpy as np
 
 from .constants import MAX_GRID, NUM_COLORS
 
-
-TRAINING_DIR = Path("/home/z/my-project/data/arc_agi/data/training")
+TRAINING_DIR = Path(__file__).resolve().parent.parent / "data" / "arc_agi" / "data" / "training"
 
 
 def list_task_files() -> list[Path]:

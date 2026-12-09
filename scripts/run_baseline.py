@@ -1,10 +1,13 @@
 """Run all solvers on all 400 ARC tasks and report the baseline."""
+import os
 import sys
-sys.path.insert(0, "/home/z/my-project")
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import json
 import time
-from neurogolf import dsl, validator, arc_data
-from neurogolf.solvers import simple, transforms, filters, advanced, run_solvers
+
+from neurogolf import arc_data
+from neurogolf.solvers import advanced, filters, run_solvers, simple, transforms
 
 SOLVERS = [
     simple.IdentitySolver(),
@@ -60,21 +63,21 @@ for tid in range(1, 401):
         })
 
 elapsed = time.time() - t0
-print(f"\n=== Baseline Summary ===")
+print("\n=== Baseline Summary ===")
 print(f"Solved: {solved}/400 ({100*solved/400:.1f}%)")
 print(f"Total score: {total_score:.2f}")
 print(f"Elapsed: {elapsed:.1f}s")
-print(f"\nSolver breakdown:")
+print("\nSolver breakdown:")
 for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
     print(f"  {s:35s}: {c}")
 
 # Save full results
-with open("/home/z/my-project/data/baseline_results.json", "w") as f:
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "baseline_results.json"), "w") as f:
     json.dump({"summary": {"solved": solved, "total": 400, "score": total_score,
                             "elapsed": elapsed, "breakdown": breakdown},
                "results": results}, f, indent=2)
-print(f"\nDetailed results saved to /home/z/my-project/data/baseline_results.json")
-print(f"\nFirst 30 solved tasks:")
+print("\nDetailed results saved to data/baseline_results.json")
+print("\nFirst 30 solved tasks:")
 for r in results:
     if r["eligible"]:
         print(f"  task {r['task_id']:3d} ({r['filename']}): {r['solver']:30s} cost={r['cost']:5d} score={r['score']:.2f}")

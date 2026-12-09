@@ -9,11 +9,17 @@ STRATEGY: "Compile, don't train"
 
 This is the approach top teams use (per souldrive's "Compile, Don't Train" post).
 """
-import sys, os, json, subprocess, tempfile, time, re, traceback
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
 import numpy as np
 
-sys.path.insert(0, "/home/z/my-project")
-from neurogolf import arc_data, validator, faithful_scorer
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from neurogolf import arc_data
 
 SYSTEM_PROMPT = """You are an ARC-AGI task solver. You write Python functions that transform input grids to output grids.
 
@@ -56,7 +62,7 @@ def grid_to_ascii(grid, label=""):
 def pairs_to_text(pairs, max_pairs=4):
     lines = []
     for i, (inp, out) in enumerate(pairs[:max_pairs]):
-        lines.append("--- Pair {} ---".format(i+1))
+        lines.append(f"--- Pair {i+1} ---")
         lines.append(grid_to_ascii(inp.tolist(), "Input"))
         lines.append(grid_to_ascii(out.tolist(), "Output"))
         lines.append("")
@@ -68,9 +74,9 @@ def call_llm(system, user, timeout=90):
     with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
         out_path = f.name
     try:
-        result = subprocess.run(
+        subprocess.run(
             ["z-ai", "chat", "-p", user[:12000], "-s", system[:8000], "-o", out_path],
-            capture_output=True, text=True, timeout=timeout
+            capture_output=True, text=True, timeout=timeout, check=False
         )
         with open(out_path) as f:
             data = json.load(f)
@@ -82,11 +88,13 @@ def call_llm(system, user, timeout=90):
         elif isinstance(data, str):
             return data
         return None
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
         return None
     finally:
-        try: os.unlink(out_path)
-        except: pass
+        try:
+            os.unlink(out_path)
+        except OSError:
+            pass
 
 
 def extract_code(text):
@@ -110,22 +118,22 @@ def verify_python_solver(code, pairs):
     """Execute the Python solver and verify it produces correct output for all pairs."""
     try:
         namespace = {"np": np}
-        exec(code, namespace)
+        exec(code, namespace)  # noqa: S102
         if "solve" not in namespace:
             return False, "No solve function found"
         solve_fn = namespace["solve"]
         for i, (inp, out) in enumerate(pairs):
             result = solve_fn(inp.copy())
             if result is None:
-                return False, "Pair {}: returned None".format(i)
+                return False, f"Pair {i}: returned None"
             result = np.array(result)
             if result.shape != out.shape:
-                return False, "Pair {}: shape mismatch {} vs {}".format(i, result.shape, out.shape)
+                return False, f"Pair {i}: shape mismatch {result.shape} vs {out.shape}"
             if not np.array_equal(result, out):
-                return False, "Pair {}: output mismatch".format(i)
-        return True, "All {} pairs correct".format(len(pairs))
-    except Exception as e:
-        return False, "Execution error: {}".format(str(e)[:200])
+                return False, f"Pair {i}: output mismatch"
+        return True, f"All {len(pairs)} pairs correct"
+    except Exception as e:  # noqa: BLE001
+        return False, f"Execution error: {str(e)[:200]}"
 
 
 def solve_task_with_llm(task_id, max_retries=2):
@@ -151,12 +159,17 @@ def solve_task_with_llm(task_id, max_retries=2):
             # Feed error back for revision
             if attempt < max_retries:
                 user_prompt = USER_TEMPLATE.format(filename=fname, pairs_text=pairs_text) + \
-                    "\n\nYour previous attempt failed: {}\nPlease fix the code.".format(msg)
+                    f"\n\nYour previous attempt failed: {msg}\nPlease fix the code."
     return {"task_id": task_id, "filename": fname, "solved": False, "code": None,
-            "message": "Failed after {} attempts".format(max_retries + 1)}
+            "message": f"Failed after {max_retries + 1} attempts"}
 
 
-def run_batch(task_ids, output_path="/home/z/my-project/data/llm_solvers.json"):
+_DEFAULT_LLM_OUT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solvers.json"
+)
+
+
+def run_batch(task_ids, output_path=_DEFAULT_LLM_OUT):
     """Run LLM pipeline on a batch of tasks."""
     results = []
     solved = 0
@@ -164,8 +177,7 @@ def run_batch(task_ids, output_path="/home/z/my-project/data/llm_solvers.json"):
 
     for tid in task_ids:
         elapsed = time.time() - t0
-        print("  Task {} ({:.0f}s elapsed, {}/{} solved)...".format(
-            tid, elapsed, solved, len(results)), end="", flush=True)
+        print(f"  Task {tid} ({elapsed:.0f}s elapsed, {solved}/{len(results)} solved)...", end="", flush=True)
 
         result = solve_task_with_llm(tid, max_retries=1)
         results.append(result)
@@ -174,7 +186,7 @@ def run_batch(task_ids, output_path="/home/z/my-project/data/llm_solvers.json"):
             solved += 1
             print(" SOLVED (attempt {})".format(result["attempts"]))
             # Save the working code
-            with open("/home/z/my-project/data/llm_solver_task{:03d}.py".format(tid), "w") as f:
+            with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solver_task{:03d}.py").format(tid), "w") as f:
                 f.write(result["code"])
         else:
             print(" FAILED: {}".format(result["message"][:80]))
@@ -184,8 +196,8 @@ def run_batch(task_ids, output_path="/home/z/my-project/data/llm_solvers.json"):
         json.dump({"solved": solved, "total": len(task_ids), "results": results}, f, indent=2)
 
     print("\n=== Batch Summary ===")
-    print("Solved: {}/{}".format(solved, len(task_ids)))
-    print("Time: {:.1f}s".format(time.time() - t0))
+    print(f"Solved: {solved}/{len(task_ids)}")
+    print(f"Time: {time.time() - t0:.1f}s")
     return results
 
 
@@ -198,12 +210,12 @@ if __name__ == "__main__":
     args = ap.parse_args()
 
     if args.unsolved:
-        with open("/home/z/my-project/data/submission_results.json") as f:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "submission_results.json")) as f:
             sub = json.load(f)
         task_ids = [r["task_id"] for r in sub["results"] if not r["eligible"]]
         task_ids = task_ids[args.start-1:args.start-1+args.count]
     else:
         task_ids = list(range(args.start, args.start + args.count))
 
-    print("Running LLM pipeline on {} tasks: {}".format(len(task_ids), task_ids))
+    print(f"Running LLM pipeline on {len(task_ids)} tasks: {task_ids}")
     run_batch(task_ids)

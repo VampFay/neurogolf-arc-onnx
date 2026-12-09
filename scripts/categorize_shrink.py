@@ -1,7 +1,10 @@
 """Categorize 30 shrink tasks by checking various extraction patterns."""
+import os
 import sys
+
 import numpy as np
-sys.path.insert(0, '/home/z/my-project')
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from neurogolf import arc_data
 
 TASKS = [6, 14, 21, 22, 26, 29, 31, 36, 38, 39, 46, 49, 57, 65, 72, 79, 88, 91, 104, 112, 113, 121, 127, 131, 145, 148, 153, 155, 157, 160]
@@ -92,7 +95,7 @@ def check_subsample(inp, out):
 
 def check_color_filter_pack(inp, out):
     """Check if out = pack cells of color c to top-left."""
-    H_in, W_in = inp.shape
+    _H_in, _W_in = inp.shape
     H_out, W_out = out.shape
     for c in range(1, 10):
         cells = (inp == c)
@@ -122,7 +125,7 @@ def check_color_filter_pack(inp, out):
 def check_count(inp, out):
     """Check if out is a count of something."""
     # Hard to verify without more analysis
-    return None
+    return
 
 for tid in TASKS:
     fname = arc_data.task_id_to_filename(tid)

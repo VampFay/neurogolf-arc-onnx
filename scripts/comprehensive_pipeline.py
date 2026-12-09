@@ -16,18 +16,20 @@ Try many pattern types in order of decreasing simplicity:
 12. Bounding box extraction
 13. Object detection (largest connected component)
 """
-import sys, os, json, time
-sys.path.insert(0, "/home/z/my-project")
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-from collections import deque, Counter
 
-from neurogolf import arc_data, validator, faithful_scorer, dsl
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from neurogolf import arc_data, dsl, faithful_scorer, validator
+from neurogolf.constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from neurogolf.exploit_solvers import _make_model
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Pattern detectors (return ONNX model or None)
@@ -110,7 +112,6 @@ def detect_dihedral_with_colormap(pairs):
                 valid = False; break
         if not valid: continue
         # Build ONNX via ColorMapThenDihedralSolver
-        from neurogolf.direct_solvers_v4 import ColorMapThenDihedralSolver
         # Need a task to use the solver — but solver.attempt(task) re-runs detection
         # Use the static helper instead
         return _build_colormap_then_dihedral(in_h0, in_w0, tname, mapping)
@@ -271,16 +272,12 @@ def detect_color_isolation(pairs):
     for inp, out in pairs:
         if inp.shape != out.shape: return None
     # Find the color that's kept (others go to 0)
-    kept_color = None
     for inp, out in pairs:
         diff = inp != out
         if not diff.any():
             continue
         # Cells that changed
-        changed_in = inp[diff]
         changed_out = out[diff]
-        # All changed input cells should be the same color (the one being removed)
-        in_colors = np.unique(changed_in)
         # All changed output cells should be 0
         if not np.all(changed_out == 0):
             return None
@@ -512,7 +509,7 @@ def detect_first_row_broadcast(pairs):
         if inp.shape[1] != out_w: return None
         if out.shape != (out_h, out_w): return None
         if not np.array_equal(np.tile(inp[:1, :], (out_h, 1)), out): return None
-    in_h, in_w = pairs[0][0].shape
+    _in_h, in_w = pairs[0][0].shape
     nodes = []
     nodes.append(h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [4], [0,0,0,0])))
     nodes.append(h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [4], [1,NUM_COLORS,1,in_w])))
@@ -581,9 +578,8 @@ def main():
     print("Running comprehensive pattern detection on all 400 tasks...")
     
     # Load latest results
-    with open("/home/z/my-project/data/aggressive_results.json") as f:
-        d = json.load(f)
-    unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "aggressive_results.json")) as f:
+        json.load(f)
     
     # Also try already-solved tasks to see if we can find better solutions
     all_tasks = list(range(1, 401))
@@ -594,8 +590,8 @@ def main():
     breakdown = {}
     t0 = time.time()
     
-    import zipfile, os
-    output_path = "/home/z/my-project/download/submission.zip"
+    import zipfile
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     
     with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -608,9 +604,9 @@ def main():
                                 "cost": 0, "score": 0, "eligible": False, "error": str(e)})
                 continue
             try:
-                model, method, score = try_all_detectors(task)
-            except Exception as e:
-                model, method, score = None, None, 0
+                model, method, _score = try_all_detectors(task)
+            except Exception:
+                model, method, _score = None, None, 0
             if model is not None:
                 # Get accurate cost
                 ci = faithful_scorer.compute_cost(model)
@@ -640,15 +636,15 @@ def main():
         "output_path": output_path, "file_size_bytes": os.path.getsize(output_path),
         "pipeline": "comprehensive_pattern_detection",
     }
-    with open("/home/z/my-project/data/comprehensive_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "comprehensive_results.json"), "w") as f:
         json.dump({"summary": summary, "results": results}, f, indent=2)
     
-    print(f"\n=== Comprehensive Submission Summary ===")
+    print("\n=== Comprehensive Submission Summary ===")
     print(f"Solved: {solved}/400 ({100*solved/400:.1f}%)")
     print(f"Total expected score: {total_score:.2f}")
     print(f"Elapsed: {elapsed:.1f}s")
     print(f"Output: {output_path} ({summary['file_size_bytes']} bytes)")
-    print(f"\nSolver breakdown:")
+    print("\nSolver breakdown:")
     for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
         print(f"  {s:35s}: {c}")
     return summary

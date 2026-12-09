@@ -11,20 +11,22 @@ Final validation + optimization pass for the submission.
 4. Rebuild submission.zip with optimized files
 5. Report final score
 """
-import sys, os, json, zipfile, io, math
-sys.path.insert(0, "/home/z/my-project")
+import json
+import math
+import os
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 import onnx
 import onnxruntime as ort
-import onnx.helper as h
-from onnx import TensorProto
 
-from neurogolf import arc_data
-from neurogolf.arc_data import grid_to_onehot, onehot_to_grid, get_pairs
-from neurogolf import faithful_scorer
+from neurogolf import arc_data, faithful_scorer
+from neurogolf.arc_data import get_pairs, grid_to_onehot, onehot_to_grid
 
-SUBMISSION_ZIP = "/home/z/my-project/download/submission.zip"
-OPTIMIZED_ZIP = "/home/z/my-project/download/submission_optimized.zip"
+SUBMISSION_ZIP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
+OPTIMIZED_ZIP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission_optimized.zip")
 
 def strip_metadata(model):
     """Strip producer_name, model_version, doc_string, etc. to save bytes."""
@@ -130,7 +132,7 @@ def validate_and_optimize():
                 inp = grid_to_onehot(inp_arr.tolist())
                 try:
                     out = sess.run(None, {"input": inp})[0]
-                except Exception as e:
+                except Exception:
                     all_correct = False
                     break
                 H, W = exp_arr.shape
@@ -200,7 +202,7 @@ def validate_and_optimize():
             print(f"  [OK]   {fname}: cost={cost_orig:5d}→{cost_opt:5d}, score={score_orig:.2f}→{score_opt:.2f} ({delta_str}), size={size_orig}→{size_opt}")
 
     print()
-    print(f"=== Final Validation + Optimization Summary ===")
+    print("=== Final Validation + Optimization Summary ===")
     print(f"Valid files: {valid_count}")
     print(f"Invalid files: {invalid_count}")
     print(f"Total score (original):   {total_score_original:.2f}")
@@ -212,7 +214,7 @@ def validate_and_optimize():
     print(f"Optimized submission: {OPTIMIZED_ZIP}")
 
     # Save results
-    with open("/home/z/my-project/data/final_validation.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_validation.json"), "w") as f:
         json.dump({
             "valid_count": valid_count,
             "invalid_count": invalid_count,

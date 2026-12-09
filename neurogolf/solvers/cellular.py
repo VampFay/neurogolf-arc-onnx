@@ -10,18 +10,14 @@ into a single conv-based network.
 """
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import onnx
 import onnx.helper as h
 from onnx import TensorProto
 
-from .base import Solver
-from .. import dsl
 from ..arc_data import get_pairs
-from ..constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-
+from ..constants import INPUT_NAME, IO_SHAPE, NUM_COLORS, OUTPUT_NAME
+from .base import Solver
 
 NEIGHBORS_8 = [(-1, -1), (-1, 0), (-1, 1),
                (0, -1),           (0, 1),
@@ -53,7 +49,7 @@ class CellularAutomatonSolver(Solver):
     """Single-rule CA: cell of color X with K neighbors of color Y → Z."""
     name = "cellular_automaton"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if inp.shape != out.shape:
@@ -158,20 +154,20 @@ class MultiRuleCASolver(Solver):
     """
     name = "multi_rule_ca"
 
-    NEIGHBOR_SETS = {
-        "4": NEIGHBORS_4,
-        "8": NEIGHBORS_8,
-        "diag": [(-1, -1), (-1, 1), (1, -1), (1, 1)],
-    }
+    NEIGHBOR_SETS = (
+        ("4", NEIGHBORS_4),
+        ("8", NEIGHBORS_8),
+        ("diag", [(-1, -1), (-1, 1), (1, -1), (1, 1)]),
+    )
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if inp.shape != out.shape:
                 return None
 
         # Try each neighbor set
-        for nset_name, neighbors in self.NEIGHBOR_SETS.items():
+        for neighbors in (v for _, v in self.NEIGHBOR_SETS):
             mapping = self._find_mapping(pairs, neighbors)
             if mapping is None:
                 continue
@@ -226,7 +222,7 @@ class MultiRuleCASolver(Solver):
                     expected_Z = 0
                     triggers = [c for c in neighbor_colors if c in mapping]
                     if triggers:
-                        zs = set(mapping[c] for c in triggers)
+                        zs = {mapping[c] for c in triggers}
                         if len(zs) > 1:
                             return False
                         expected_Z = mapping[triggers[0]]

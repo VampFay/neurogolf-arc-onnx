@@ -1,18 +1,24 @@
 """Session 7 detectors: count objects, sort rows, draw rectangle, replace with bbox, connect pairs."""
-import sys, os, json, time, zipfile, numpy as np
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import onnx
-import onnx.helper as h
-from onnx import TensorProto
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-from neurogolf.exploit_solvers import _make_model
+import json
+import os
+import sys
+import zipfile
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from extended_detectors import _connected_components, _strip_metadata
+from onnx import TensorProto
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
+from neurogolf.exploit_solvers import _make_model
+
 
 def try_count_to_dimension(pairs):
     """Count objects of color X → output grid of size count×count filled with color X."""
-    if not pairs: return None
+    if not pairs: return
     # For each color, check if output size = count of objects of that color
     for color in range(1, NUM_COLORS):
         ok = True
@@ -28,14 +34,14 @@ def try_count_to_dimension(pairs):
                 ok = False; break
         if ok:
             # Can't build static ONNX (output size depends on input)
-            return None
-    return None
+            return
+    return
 
 def try_sort_rows(pairs):
     """Sort rows by their first non-zero color."""
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     ok = True
     for inp, out in pairs:
@@ -54,14 +60,14 @@ def try_sort_rows(pairs):
             ok = False; break
     if ok:
         # Can't build static ONNX (sorting is data-dependent)
-        return None
-    return None
+        return
+    return
 
 def try_draw_rect_around_color(pairs):
     """Draw rectangle border around bounding box of each object of color X."""
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     for color in range(1, NUM_COLORS):
         for border_color in range(1, NUM_COLORS):
@@ -84,14 +90,14 @@ def try_draw_rect_around_color(pairs):
                     ok = False; break
             if ok:
                 # Can't build static ONNX (bbox is data-dependent)
-                return None
-    return None
+                return
+    return
 
 def try_replace_with_bbox(pairs):
     """Replace each object of color X with a filled rectangle of its bounding box."""
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     for color in range(1, NUM_COLORS):
         ok = True
@@ -105,14 +111,14 @@ def try_replace_with_bbox(pairs):
                 ok = False; break
         if ok:
             # Can't build static ONNX (bbox is data-dependent)
-            return None
-    return None
+            return
+    return
 
 def try_connect_same_color_pairs(pairs):
     """Connect pairs of same-color cells with a line (horizontal or vertical)."""
-    if not pairs: return None
+    if not pairs: return
     same_size = all(inp.shape == out.shape for inp, out in pairs)
-    if not same_size: return None
+    if not same_size: return
     
     for color in range(1, NUM_COLORS):
         for line_color in range(1, NUM_COLORS):
@@ -130,7 +136,7 @@ def try_connect_same_color_pairs(pairs):
                     ok = False; break
             if ok:
                 # Can't build static ONNX (data-dependent)
-                return None
+                return
             # Try vertical connections
             ok = True
             for inp, out in pairs:
@@ -143,8 +149,8 @@ def try_connect_same_color_pairs(pairs):
                 if not np.array_equal(expected, out):
                     ok = False; break
             if ok:
-                return None
-    return None
+                return
+    return
 
 # Patterns that CAN be built in ONNX
 
@@ -152,26 +158,25 @@ def try_color_to_count_grid(pairs):
     """If output is a small grid where each cell = count of a specific color in input.
     Example: count of color 2 in input → 3 → output is 3×3 grid of 2s.
     """
-    if not pairs: return None
+    if not pairs: return
     # Check if output is square and filled with one color
     out_h, out_w = pairs[0][1].shape
-    if out_h != out_w: return None
+    if out_h != out_w: return
     for inp, out in pairs:
-        if out.shape != (out_h, out_w): return None
+        if out.shape != (out_h, out_w): return
     # Check if output is all one color
     for inp, out in pairs:
         colors = np.unique(out)
-        if len(colors) != 1: return None
+        if len(colors) != 1: return
         fill_color = int(colors[0])
     # Check if output size = count of fill_color in input (consistent across pairs)
     for inp, out in pairs:
         count = int((inp == fill_color).sum())
-        if count != out_h:
+        if count != out_h and count != out_h * out_w:
             # Try: count = out_h * out_w (total cells)
-            if count != out_h * out_w:
-                return None
+            return
     # Can't build static ONNX (output size depends on input)
-    return None
+    return
 
 def try_zero_except_border(pairs):
     """Output = input but everything except the border is zeroed."""
@@ -181,7 +186,7 @@ def try_zero_except_border(pairs):
     
     ok = True
     for inp, out in pairs:
-        h, w = inp.shape
+        h, _w = inp.shape
         expected = np.zeros_like(inp)
         expected[0, :] = inp[0, :]
         expected[-1, :] = inp[-1, :]
@@ -215,7 +220,7 @@ def try_keep_center_block(pairs):
     
     ok = True
     for inp, out in pairs:
-        h, w = inp.shape
+        h, _w = inp.shape
         expected = np.zeros_like(inp)
         expected[1:-1, 1:-1] = inp[1:-1, 1:-1]
         if not np.array_equal(expected, out):
@@ -238,7 +243,7 @@ def try_remove_border(pairs):
     
     ok = True
     for inp, out in pairs:
-        h, w = inp.shape
+        h, _w = inp.shape
         expected = inp.copy()
         expected[0, :] = 0
         expected[-1, :] = 0
@@ -290,7 +295,7 @@ def try_session7_detectors(task):
     return None, None, 0
 
 def main():
-    with open("/home/z/my-project/data/final_comprehensive_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_comprehensive_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -299,7 +304,7 @@ def main():
     score = 0.0
     breakdown = {}
     
-    with zipfile.ZipFile("/home/z/my-project/download/submission.zip", "a", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip"), "a", zipfile.ZIP_DEFLATED) as zf:
         for tid in unsolved:
             try:
                 task = arc_data.load_task(tid)
@@ -313,7 +318,7 @@ def main():
             except Exception:
                 pass
     
-    print(f"\n=== Session 7 Detectors Summary ===")
+    print("\n=== Session 7 Detectors Summary ===")
     print(f"Newly solved: {solved}")
     print(f"New score: {score:.2f}")
     print(f"Breakdown: {breakdown}")

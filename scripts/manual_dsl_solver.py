@@ -1,12 +1,32 @@
 """Manual DSL solver — I analyze each task and write DSL operations directly."""
-import sys, os, json, time, zipfile, numpy as np
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import MAX_GRID, NUM_COLORS
-from dsl_transpiler import Transpiler, py_color_map, py_crop, py_pad_to, py_flip_lr, py_flip_ud, py_rot90, py_rot180, py_rot270, py_transpose, py_scale_up, py_scale_down, py_tile, py_repeat_rows, py_repeat_cols
+import json
+import os
+import sys
+import zipfile
 
-OUTPUT_PATH = "/home/z/my-project/download/submission.zip"
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dsl_transpiler import (
+    Transpiler,
+    py_color_map,
+    py_crop,
+    py_flip_lr,
+    py_flip_ud,
+    py_repeat_rows,
+    py_rot90,
+    py_rot180,
+    py_rot270,
+    py_scale_down,
+    py_scale_up,
+    py_transpose,
+)
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import MAX_GRID, NUM_COLORS
+
+OUTPUT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
 
 def build_and_verify(ops, in_h, in_w, task, name):
     """Build ONNX from DSL ops, verify, return (model, score) or (None, 0)."""
@@ -57,7 +77,8 @@ def verify_py(pairs, ops_py):
             if cur.shape != out.shape: return False
             if not np.array_equal(cur, out): return False
         return True
-    except: return False
+    except (RuntimeError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        return False
 
 def try_manual_solutions(task):
     """Try manually identified patterns."""
@@ -248,7 +269,7 @@ def try_manual_solutions(task):
     return None, None, 0
 
 def main():
-    with open("/home/z/my-project/data/final_comprehensive_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_comprehensive_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -271,7 +292,7 @@ def main():
             except Exception:
                 pass
     
-    print(f"\n=== Manual DSL Summary ===")
+    print("\n=== Manual DSL Summary ===")
     print(f"Newly solved: {solved}")
     print(f"New score: {score:.2f}")
     print(f"Breakdown: {breakdown}")

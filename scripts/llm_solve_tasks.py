@@ -10,12 +10,19 @@ Strategy:
 3. Verify the function on all training pairs
 4. If verified, save it for ONNX transpilation
 """
-import sys, os, json, subprocess, time, re, traceback
-sys.path.insert(0, "/home/z/my-project")
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
+
 from neurogolf import arc_data
 
-OUTPUT_DIR = "/home/z/my-project/data/llm_solvers"
+OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solvers")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 def grid_to_ascii(grid):
@@ -75,9 +82,11 @@ def call_zai_chat(prompt, max_retries=3):
                 f.write(prompt)
             # Use --output flag to get clean JSON
             output_file = "/tmp/llm_response.json"
+            with open(tmp_file) as pf:
+                prompt_text = pf.read()
             result = subprocess.run(
-                ["z-ai", "chat", "--prompt", open(tmp_file).read(), "--thinking", "--output", output_file],
-                capture_output=True, text=True, timeout=180
+                ["z-ai", "chat", "--prompt", prompt_text, "--thinking", "--output", output_file],
+                capture_output=True, text=True, timeout=180, check=False
             )
             if os.path.exists(output_file):
                 with open(output_file) as f:
@@ -134,7 +143,7 @@ def extract_python_code(response):
     code_lines = []
     in_code = False
     for line in lines:
-        if line.startswith("import ") or line.startswith("def solve") or line.startswith("from "):
+        if line.startswith(("import ", "def solve", "from ")):
             in_code = True
         if in_code:
             code_lines.append(line)
@@ -148,7 +157,7 @@ def verify_solver(code, pairs):
     try:
         # Create a namespace for execution
         ns = {"np": np}
-        exec(code, ns)
+        exec(code, ns)  # noqa: S102
         if "solve" not in ns:
             return False, "no solve() function defined"
         solve = ns["solve"]
@@ -246,7 +255,7 @@ def solve_task_llm(task_id, max_attempts=3):
 
 def main():
     # Load unsolved tasks
-    with open("/home/z/my-project/data/aggressive_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "aggressive_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved tasks: {len(unsolved)}")
@@ -287,7 +296,7 @@ def main():
     with open(solved_file, "w") as f:
         json.dump(results, f, indent=2)
     
-    print(f"\n=== Final Results ===")
+    print("\n=== Final Results ===")
     print(f"Total solved: {len(results['solved'])}")
     print(f"Total failed: {len(results['failed'])}")
 

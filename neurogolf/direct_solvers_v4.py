@@ -4,15 +4,15 @@ neurogolf/direct_solvers_v4.py — Even more solvers focused on common patterns.
 Each solver tries a specific pattern and emits ONNX.
 """
 from __future__ import annotations
-from typing import Optional
+
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-from .solvers.base import Solver
+
 from . import arc_data
-from .constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from .constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from .exploit_solvers import _make_model
+from .solvers.base import Solver
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -71,11 +71,6 @@ class ColorMapThenDihedralSolver(Solver):
             if not valid: continue
             # Build: color_map then dihedral
             # Use 1x1 conv color_map, then dihedral Slice/Transpose
-            from .dsl import color_map, single_layer_conv2d
-            cm_model = color_map(mapping)
-            # The color_map model takes "input" and produces "output"
-            # We need to chain: input → color_map → dihedral → output
-            # For simplicity, build inline
             W = np.zeros((NUM_COLORS, NUM_COLORS, 1, 1), dtype=np.float32)
             full_map = {c: mapping.get(c, c) for c in range(NUM_COLORS)}
             for frm, to in full_map.items():

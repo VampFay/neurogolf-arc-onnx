@@ -8,23 +8,31 @@ Final unified pipeline that combines:
 
 Strategy: Try cheap deterministic solvers first, then LLM as fallback.
 """
-import sys, os, json, time, zipfile, math
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import numpy as np
-import onnx
-import onnxruntime as ort
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import json
+import os
+import sys
+import time
+import zipfile
 
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.aggressive_pipeline import get_aggressive_solvers
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from comprehensive_pipeline import try_all_detectors
+
+from neurogolf import arc_data, validator
+from neurogolf.aggressive_pipeline import get_aggressive_solvers
 
 
 def llm_solve_task(task_id, max_attempts=2):
     """Use LLM to solve a task. Returns (success, code, error)."""
     try:
-        from llm_solve_tasks import build_prompt, build_revision_prompt, call_zai_chat, extract_python_code, verify_solver
+        from llm_solve_tasks import (
+            build_prompt,
+            build_revision_prompt,
+            call_zai_chat,
+            extract_python_code,
+            verify_solver,
+        )
     except ImportError:
         return False, None, "llm module not available"
     try:
@@ -57,7 +65,7 @@ def llm_solve_task(task_id, max_attempts=2):
 def transpile_python_to_onnx(task, python_code):
     """Try to convert a Python solve() function to ONNX via pattern detection."""
     # Try all detectors — if any matches, use it
-    model, method, score = try_all_detectors(task)
+    model, method, _score = try_all_detectors(task)
     if model is not None:
         return model, method
     return None, "no_pattern_matched"
@@ -69,7 +77,7 @@ def main():
     print("Combining: exploit solvers + memory golf + direct solvers + pattern detection + LLM")
     print()
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     
     # Get all deterministic solvers
@@ -115,7 +123,7 @@ def main():
             # Stage 2: try comprehensive pattern detection
             if best_model is None:
                 try:
-                    model, method, score = try_all_detectors(task)
+                    model, method, _score = try_all_detectors(task)
                     if model is not None:
                         e = validator.evaluate_model(model, task)
                         if e["eligible_for_points"]:
@@ -159,15 +167,15 @@ def main():
         "output_path": output_path, "file_size_bytes": os.path.getsize(output_path),
         "pipeline": "unified",
     }
-    with open("/home/z/my-project/data/unified_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "unified_results.json"), "w") as f:
         json.dump({"summary": summary, "results": results}, f, indent=2)
     
-    print(f"\n=== Unified Submission Summary ===")
+    print("\n=== Unified Submission Summary ===")
     print(f"Solved: {solved}/400 ({100*solved/400:.1f}%)")
     print(f"Total expected score: {total_score:.2f}")
     print(f"Elapsed: {elapsed:.1f}s")
     print(f"Output: {output_path} ({summary['file_size_bytes']} bytes)")
-    print(f"\nSolver breakdown:")
+    print("\nSolver breakdown:")
     for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
         print(f"  {s:35s}: {c}")
     
@@ -184,15 +192,13 @@ if __name__ == "__main__":
     # Now run LLM stage on unsolved tasks
     if unsolved:
         print(f"\n\n=== LLM Stage ({len(unsolved)} unsolved tasks) ===")
-        from llm_solve_tasks import build_prompt, build_revision_prompt, call_zai_chat, extract_python_code, verify_solver
-        from transpile_to_onnx import try_python_solver_to_onnx
         
         llm_solved = 0
         llm_failed = 0
         llm_score = 0.0
         
         # Add to existing zip
-        with zipfile.ZipFile("/home/z/my-project/download/submission.zip", "a", zipfile.ZIP_DEFLATED) as zf:
+        with zipfile.ZipFile(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip"), "a", zipfile.ZIP_DEFLATED) as zf:
             for i, tid in enumerate(unsolved):
                 if i % 20 == 0:
                     print(f"  [{i}/{len(unsolved)}] Processing task {tid}...")
@@ -223,11 +229,11 @@ if __name__ == "__main__":
                         print(f"    [LLM transpile fail] task {tid}: {e}")
                     # Save Python solver even if we can't transpile
                     fname = arc_data.task_id_to_filename(tid)
-                    with open(f"/home/z/my-project/data/llm_solvers/task_{tid:03d}_{fname}.py", "w") as f:
+                    with open(f"{os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}/data/llm_solvers/task_{tid:03d}_{fname}.py", "w") as f:
                         f.write(f"# Task {tid} ({fname})\n# LLM-solved but not transpiled\n\n{code}")
                 llm_failed += 1
         
-        print(f"\n=== LLM Stage Summary ===")
+        print("\n=== LLM Stage Summary ===")
         print(f"LLM-solved + transpiled: {llm_solved}")
         print(f"LLM failed or untranspiled: {llm_failed}")
         print(f"Additional score from LLM: {llm_score:.2f}")

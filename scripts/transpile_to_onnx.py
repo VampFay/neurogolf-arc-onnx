@@ -35,19 +35,18 @@ Better strategy: After the LLM solves the task in Python, ask the LLM to also
 specify the ONNX pattern. For now, use a simple heuristic: if the LLM's solve
 function uses certain numpy ops, map them to ONNX.
 """
-import sys, os, json, re
-sys.path.insert(0, "/home/z/my-project")
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-import onnxruntime as ort
 
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from neurogolf import arc_data, faithful_scorer, validator
+from neurogolf.constants import INPUT_NAME, NUM_COLORS, OUTPUT_NAME
 from neurogolf.exploit_solvers import _make_model
-from neurogolf.direct_solvers_v2 import AllDihedralSolver
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Pattern detection — try simple ONNX-able patterns after LLM solves in Python
@@ -173,8 +172,8 @@ def transpile_solver(task, python_code):
 
 def main():
     """Transpile all LLM-solved Python solvers to ONNX."""
-    solved_dir = "/home/z/my-project/data/llm_solvers"
-    onnx_dir = "/home/z/my-project/data/llm_onnx"
+    solved_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solvers")
+    onnx_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_onnx")
     os.makedirs(onnx_dir, exist_ok=True)
     
     # Find all solved task files
@@ -208,7 +207,7 @@ def main():
             print(f"  [ERR] task {tid}: {e}")
             failed += 1
     
-    print(f"\n=== Transpilation Summary ===")
+    print("\n=== Transpilation Summary ===")
     print(f"Transpiled: {transpiled}")
     print(f"Failed: {failed}")
     print(f"Output: {onnx_dir}")

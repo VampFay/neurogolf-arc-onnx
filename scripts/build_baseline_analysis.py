@@ -8,28 +8,30 @@ Includes:
   - Failing-task category breakdown
   - Full per-task table (solved + sample of failing)
 """
+import base64
+import json
 import os
 import sys
-import json
-import base64
 from io import BytesIO
 
-sys.path.insert(0, "/home/z/my-project")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.font_manager as fm
+
 fm.fontManager.addfont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
 import matplotlib.pyplot as plt
+
 plt.rcParams['font.sans-serif'] = ['DejaVu Sans']
 plt.rcParams['axes.unicode_minus'] = False
 
 import numpy as np
-from neurogolf import arc_data
 
 
 def load_results():
-    with open("/home/z/my-project/data/submission_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "submission_results.json")) as f:
         return json.load(f)
 
 
@@ -101,9 +103,9 @@ def chart_failing_categories():
     }
     fig, ax = plt.subplots(figsize=(7.5, 5), constrained_layout=True)
     colors_list = ["#2563EB", "#F59E0B", "#10B981", "#EF4444"]
-    wedges, texts, autotexts = ax.pie(
+    _wedges, _texts, autotexts = ax.pie(
         list(cats.values()), labels=list(cats.keys()),
-        autopct=lambda p: f"{p:.1f}%\n({int(round(p*sum(cats.values())/100))})",
+        autopct=lambda p: f"{p:.1f}%\n({round(p*sum(cats.values())/100)})",
         colors=colors_list, startangle=90,
         wedgeprops={"edgecolor": "white", "linewidth": 2},
         textprops={"fontsize": 10, "color": "#0F172A"},
@@ -672,7 +674,7 @@ def build_html():
 </body>
 </html>"""
 
-    out_path = "/home/z/my-project/download/NeuroGolf_Baseline_Analysis.html"
+    out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "NeuroGolf_Baseline_Analysis.html")
     with open(out_path, "w") as f:
         f.write(html)
     print(f"Generated: {out_path}")

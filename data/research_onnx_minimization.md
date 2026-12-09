@@ -9,7 +9,7 @@ serialized file size. Smaller is exponentially better.
 (`input`/`output` tensors of shape `(1, 10, 30, 30)` float32, statically-defined
 shapes, opset 17 / ir_version 8 baseline). Every model was validated with
 `onnx.checker.check_model` **and** executed in ONNX Runtime to confirm it runs.
-Research scripts live in `/home/z/my-project/scripts/measure_onnx{,2,3}.py`.
+Research scripts live in `scripts/measure_onnx{,2,3}.py`.
 
 ---
 
@@ -426,8 +426,8 @@ Tile 1x                       150 B   score 19.96
 ```
 
 Reproducible measurement scripts:
-`/home/z/my-project/scripts/measure_onnx.py` (opset/names/attrs matrix),
-`/home/z/my-project/scripts/measure_onnx2.py` (ClearField, QLinearConv bias,
+`scripts/measure_onnx.py` (opset/names/attrs matrix),
+`scripts/measure_onnx2.py` (ClearField, QLinearConv bias,
 score formula, protobuf decode),
-`/home/z/my-project/scripts/measure_onnx3.py` (realistic competition-constrained
+`scripts/measure_onnx3.py` (realistic competition-constrained
 minimization of team primitives + onnxsim).

@@ -16,21 +16,34 @@ This is computationally feasible because:
 
 Total combinations: ~8 * 8 * 5 = 320 per task, each verified in <1ms.
 """
-import sys, os, json, time, zipfile, itertools
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
+import json
+import os
+import sys
+import time
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import onnx
-import onnx.helper as h
-from onnx import TensorProto
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-from neurogolf.exploit_solvers import _make_model
 from dsl_transpiler import (
-    Transpiler, py_color_map, py_crop, py_pad_to,
-    py_flip_lr, py_flip_ud, py_rot180, py_transpose, py_rot90, py_rot270,
-    py_scale_up, py_scale_down, py_tile, py_repeat_rows, py_repeat_cols,
+    Transpiler,
+    py_color_map,
+    py_crop,
+    py_flip_lr,
+    py_flip_ud,
+    py_repeat_cols,
+    py_repeat_rows,
+    py_rot90,
+    py_rot180,
+    py_rot270,
+    py_scale_down,
+    py_scale_up,
+    py_tile,
+    py_transpose,
 )
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import MAX_GRID, NUM_COLORS
 
 
 def _strip_metadata(model):
@@ -650,7 +663,7 @@ def try_exhaustive(task):
 
 def main():
     """Run exhaustive solver on all unsolved tasks."""
-    with open("/home/z/my-project/data/final_comprehensive_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_comprehensive_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -659,7 +672,7 @@ def main():
     score = 0.0
     breakdown = {}
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     t0 = time.time()
     
     with zipfile.ZipFile(output_path, "a", zipfile.ZIP_DEFLATED) as zf:
@@ -680,7 +693,7 @@ def main():
                 pass
     
     elapsed = time.time() - t0
-    print(f"\n=== Exhaustive Solver Summary ===")
+    print("\n=== Exhaustive Solver Summary ===")
     print(f"Time: {elapsed:.1f}s")
     print(f"Newly solved: {solved}")
     print(f"New score: {score:.2f}")

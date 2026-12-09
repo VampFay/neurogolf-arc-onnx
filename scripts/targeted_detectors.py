@@ -11,14 +11,17 @@ Patterns:
 7. Draw diagonal line from marker
 8. Extend pattern to fill grid
 """
-import sys, os, json
-sys.path.insert(0, "/home/z/my-project")
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from neurogolf.exploit_solvers import _make_model
 
 
@@ -255,7 +258,7 @@ def try_repeat_cols(pairs):
 def try_mirror_concat_lr_then_crop(pairs):
     """Output = input concatenated with its mirror, then cropped to specific region."""
     # This is already handled by exploit_mirror_concat, but try variants
-    return None
+    return
 
 
 def try_max_pool_2x2(pairs):
@@ -280,7 +283,6 @@ def try_max_pool_2x2(pairs):
     t.crop_top_left(in_h, in_w)
     # MaxPool 2x2 stride 2
     nodes = t.nodes
-    initializers = t.initializers
     # Need to add MaxPool node
     nodes.append(h.make_node("MaxPool", [t.current], ["mp"],
         kernel_shape=[2, 2], strides=[2, 2], pads=[0, 0, 0, 0]))
@@ -325,7 +327,7 @@ def try_targeted_detectors(task):
 
 if __name__ == "__main__":
     import zipfile
-    with open("/home/z/my-project/data/final_unified_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_unified_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -334,7 +336,7 @@ if __name__ == "__main__":
     score = 0.0
     breakdown = {}
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     with zipfile.ZipFile(output_path, "a", zipfile.ZIP_DEFLATED) as zf:
         for tid in unsolved:
             try:
@@ -346,10 +348,10 @@ if __name__ == "__main__":
                     score += sc
                     breakdown[method] = breakdown.get(method, 0) + 1
                     print(f"  [OK] task {tid}: {method}, score={sc:.2f}")
-            except Exception as e:
+            except Exception:
                 pass
     
-    print(f"\n=== Targeted Detectors Summary ===")
+    print("\n=== Targeted Detectors Summary ===")
     print(f"Newly solved: {solved}")
     print(f"New score: {score:.2f}")
     print(f"Breakdown: {breakdown}")

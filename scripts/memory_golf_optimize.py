@@ -1,17 +1,19 @@
 """Memory golf optimization for expensive ONNX files.
 Apply: int8 quantize Conv weights, drop Conv attributes, shorten tensor names.
 """
-import sys, os, json, zipfile, math, re
-sys.path.insert(0, "/home/z/my-project")
+import math
+import os
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 import onnx
-import onnx.helper as h
 from onnx import TensorProto
-import onnxruntime as ort
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.arc_data import grid_to_onehot, onehot_to_grid, get_pairs
 
-ZIP_PATH = "/home/z/my-project/download/submission.zip"
+from neurogolf import arc_data, faithful_scorer, validator
+
+ZIP_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
 
 def strip_metadata(model):
     model.ClearField("producer_name")
@@ -31,13 +33,7 @@ def drop_conv_attributes(model):
             # Check and remove default attributes
             attrs_to_remove = []
             for attr in node.attribute:
-                if attr.name == "strides" and all(v == 1 for v in attr.ints):
-                    attrs_to_remove.append(attr.name)
-                elif attr.name == "dilations" and all(v == 1 for v in attr.ints):
-                    attrs_to_remove.append(attr.name)
-                elif attr.name == "group" and attr.i == 1:
-                    attrs_to_remove.append(attr.name)
-                elif attr.name == "pads" and all(v == 0 for v in attr.ints):
+                if attr.name == "strides" and all(v == 1 for v in attr.ints) or attr.name == "dilations" and all(v == 1 for v in attr.ints) or attr.name == "group" and attr.i == 1 or attr.name == "pads" and all(v == 0 for v in attr.ints):
                     attrs_to_remove.append(attr.name)
                 elif attr.name == "kernel_shape":
                     attrs_to_remove.append(attr.name)  # ORT infers from weight
@@ -111,16 +107,12 @@ def try_int8_quantize(model):
         scale_val = float(np.max(np.abs(weight_array))) / 127.0
         if scale_val == 0:
             continue
-        # Quantize to int8
-        quantized = np.round(weight_array / scale_val).astype(np.int8)
-        
         # Create new nodes: QuantizeLinear → QLinearConv → DequantizeLinear
         # Actually, replacing nodes in-place is complex. Skip for now if too risky.
         # Only do it for simple Conv (1 weight, optional bias)
         # 
         # For safety, skip int8 for now — it's risky and the gain is small
         # since most cost is from intermediate tensor memory, not weight params
-        pass
     
     return model
 
@@ -200,7 +192,7 @@ def main():
                 zf_out.writestr(name, fbytes)
                 total_optimized_score += score
     
-    print(f"\n=== Optimization Summary ===")
+    print("\n=== Optimization Summary ===")
     print(f"Total original score: {total_original_score:.2f}")
     print(f"Total optimized score: {total_optimized_score:.2f}")
     print(f"Score gain: +{total_optimized_score - total_original_score:.2f}")

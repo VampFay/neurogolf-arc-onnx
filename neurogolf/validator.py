@@ -13,16 +13,12 @@ a strong proxy.
 """
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Iterable
-
 import numpy as np
 import onnx
 import onnxruntime as ort
 
 from . import dsl
-from .arc_data import grid_to_onehot, onehot_to_grid, get_pairs, load_task
-from .constants import IO_SHAPE, MAX_GRID, NUM_COLORS
+from .arc_data import get_pairs, grid_to_onehot, onehot_to_grid
 
 
 def structural_check(model: onnx.ModelProto) -> tuple[bool, str]:
@@ -47,14 +43,14 @@ def functional_check(model: onnx.ModelProto, task: dict, verbose: bool = False) 
     pairs = get_pairs(task)
     try:
         sess = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         return False, [f"Failed to load ONNX session: {e}"]
 
     for i, (inp_arr, exp_arr) in enumerate(pairs):
         inp = grid_to_onehot(inp_arr.tolist())
         try:
             out = sess.run(None, {"input": inp})[0]
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             failures.append(f"Pair {i}: inference failed: {e}")
             continue
         H, W = exp_arr.shape

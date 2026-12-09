@@ -7,18 +7,18 @@ Each primitive has:
 
 Solvers written using ONLY these primitives can be mechanically transpiled to ONNX.
 """
-import sys, os, json, re, time
-sys.path.insert(0, "/home/z/my-project")
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-import onnxruntime as ort
 
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from neurogolf import arc_data, validator
+from neurogolf.constants import INPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from neurogolf.exploit_solvers import _make_model
-
 
 # ============================================================================
 # DSL PRIMITIVES — each returns (numpy_result, onnx_nodes, onnx_initializers)
@@ -95,7 +95,7 @@ class Transpiler:
     
     def flip_lr(self):
         """Flip horizontally (left-right)."""
-        in_h, in_w = self.current_shape[2], self.current_shape[3]
+        in_w = self.current_shape[3]
         s_name = self._fresh("s")
         e_name = self._fresh("e")
         t_name = self._fresh("t")
@@ -111,7 +111,7 @@ class Transpiler:
     
     def flip_ud(self):
         """Flip vertically (up-down)."""
-        in_h, in_w = self.current_shape[2], self.current_shape[3]
+        in_h = self.current_shape[2]
         s_name = self._fresh("s")
         e_name = self._fresh("e")
         t_name = self._fresh("t")
@@ -327,12 +327,14 @@ def try_combinations(task):
     
     # Pure color map
     mapping = derive_color_map(pairs)
-    if mapping and any(k != v for k, v in mapping.items()):
-        # Verify
-        if all(np.array_equal(py_color_map(inp, mapping), out) for inp, out in pairs):
-            t = Transpiler()
-            t.color_map(mapping)
-            return t.build(), "color_map"
+    if (
+        mapping
+        and any(k != v for k, v in mapping.items())
+        and all(np.array_equal(py_color_map(inp, mapping), out) for inp, out in pairs)
+    ):
+        t = Transpiler()
+        t.color_map(mapping)
+        return t.build(), "color_map"
     
     # Pure dihedral (same shape)
     same_size = all(inp.shape == out.shape for inp, out in pairs)
@@ -360,8 +362,6 @@ def try_combinations(task):
                 t2 = Transpiler()
                 t2.crop_top_left(in_h, in_w)
                 t_fn(t2)
-                # Get final shape
-                cur_h, cur_w = t2.current_shape[2], t2.current_shape[3]
                 t2.pad_to(MAX_GRID, MAX_GRID)
                 return t2.build(), f"dihedral_{name}"
     
@@ -416,13 +416,17 @@ def try_combinations(task):
     
     # Crop to top-left (variable input size, fixed output size)
     out_h, out_w = pairs[0][1].shape
-    if all(out.shape == (out_h, out_w) for inp, out in pairs):
-        if all(inp.shape[0] >= out_h and inp.shape[1] >= out_w and
-               np.array_equal(inp[:out_h, :out_w], out) for inp, out in pairs):
-            t = Transpiler()
-            t.crop_top_left(out_h, out_w)
-            t.pad_to(MAX_GRID, MAX_GRID)
-            return t.build(), "crop_top_left"
+    if (
+        all(out.shape == (out_h, out_w) for inp, out in pairs)
+        and all(
+            inp.shape[0] >= out_h and inp.shape[1] >= out_w and np.array_equal(inp[:out_h, :out_w], out)
+            for inp, out in pairs
+        )
+    ):
+        t = Transpiler()
+        t.crop_top_left(out_h, out_w)
+        t.pad_to(MAX_GRID, MAX_GRID)
+        return t.build(), "crop_top_left"
     
     # Crop to static bbox (same bbox across pairs)
     bbox = None
@@ -456,11 +460,10 @@ def try_combinations(task):
         if out_h % in_h == 0 and out_w % in_w == 0:
             k_h = out_h // in_h
             k_w = out_w // in_w
-            if k_h == k_w and 2 <= k_h <= 5:
-                if all(np.array_equal(py_scale_up(inp, k_h), out) for inp, out in pairs):
-                    t = Transpiler()
-                    t.scale_up(k_h)
-                    return t.build(), f"scale_up_{k_h}"
+            if k_h == k_w and 2 <= k_h <= 5 and all(np.array_equal(py_scale_up(inp, k_h), out) for inp, out in pairs):
+                t = Transpiler()
+                t.scale_up(k_h)
+                return t.build(), f"scale_up_{k_h}"
     
     # ====== Scale down (subsample) ======
     if all_same_in:
@@ -469,13 +472,12 @@ def try_combinations(task):
         if in_h % out_h == 0 and in_w % out_w == 0:
             k_h = in_h // out_h
             k_w = in_w // out_w
-            if k_h == k_w and 2 <= k_h <= 5:
-                if all(np.array_equal(py_scale_down(inp, k_h), out) for inp, out in pairs):
-                    t = Transpiler()
-                    t.crop_top_left(in_h, in_w)
-                    t.scale_down(k_h)
-                    t.pad_to(MAX_GRID, MAX_GRID)
-                    return t.build(), f"scale_down_{k_h}"
+            if k_h == k_w and 2 <= k_h <= 5 and all(np.array_equal(py_scale_down(inp, k_h), out) for inp, out in pairs):
+                t = Transpiler()
+                t.crop_top_left(in_h, in_w)
+                t.scale_down(k_h)
+                t.pad_to(MAX_GRID, MAX_GRID)
+                return t.build(), f"scale_down_{k_h}"
     
     # ====== Tile (n × n) ======
     if all_same_in:
@@ -484,13 +486,12 @@ def try_combinations(task):
         if out_h % in_h == 0 and out_w % in_w == 0:
             n_h = out_h // in_h
             n_w = out_w // in_w
-            if n_h == n_w and 2 <= n_h <= 4:
-                if all(np.array_equal(py_tile(inp, n_h, n_h), out) for inp, out in pairs):
-                    t = Transpiler()
-                    t.crop_top_left(in_h, in_w)
-                    t.tile(n_h, n_h)
-                    t.pad_to(MAX_GRID, MAX_GRID)
-                    return t.build(), f"tile_{n_h}x{n_w}"
+            if n_h == n_w and 2 <= n_h <= 4 and all(np.array_equal(py_tile(inp, n_h, n_h), out) for inp, out in pairs):
+                t = Transpiler()
+                t.crop_top_left(in_h, in_w)
+                t.tile(n_h, n_h)
+                t.pad_to(MAX_GRID, MAX_GRID)
+                return t.build(), f"tile_{n_h}x{n_w}"
     
     # ====== Constant output ======
     if len(pairs) >= 1:
@@ -683,7 +684,7 @@ def try_combinations(task):
 
 if __name__ == "__main__":
     # Test on unsolved tasks
-    with open("/home/z/my-project/data/final_unified_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_unified_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
@@ -692,7 +693,7 @@ if __name__ == "__main__":
     score = 0.0
     breakdown = {}
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     import zipfile
     
     with zipfile.ZipFile(output_path, "a", zipfile.ZIP_DEFLATED) as zf:
@@ -723,7 +724,7 @@ if __name__ == "__main__":
             except Exception as e:
                 pass
     
-    print(f"\n=== DSL Transpiler Summary ===")
+    print("\n=== DSL Transpiler Summary ===")
     print(f"Newly solved: {solved}")
     print(f"New score: {score:.2f}")
     print(f"Breakdown: {breakdown}")

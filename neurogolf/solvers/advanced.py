@@ -13,29 +13,28 @@ Covers:
 """
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import onnx
 import onnx.helper as h
 from onnx import TensorProto
 
-from .base import Solver
 from .. import dsl
 from ..arc_data import get_pairs
-from ..constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-
+from ..constants import INPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS, OUTPUT_NAME
+from .base import Solver
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 
-def _make_io_value_info(name: str, shape=list(IO_SHAPE)) -> onnx.ValueInfoProto:
+def _make_io_value_info(name: str, shape=None) -> onnx.ValueInfoProto:
+    if shape is None:
+        shape = list(IO_SHAPE)
     return h.make_tensor_value_info(name, TensorProto.FLOAT, shape)
 
 
-def _make_simple_model(nodes: list[onnx.NodeProto], initializers: list[onnx.TensorProto] = None,
+def _make_simple_model(nodes: list[onnx.NodeProto], initializers: list[onnx.TensorProto] | None = None,
                        name: str = "neurogolf") -> onnx.ModelProto:
     initializers = initializers or []
     graph = h.make_graph(
@@ -59,7 +58,7 @@ class ScaleUpSolver(Solver):
     """Output is input scaled by an integer factor k (k=2,3,4)."""
     name = "scale_up"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         k = None
         for inp, out in pairs:
@@ -103,7 +102,7 @@ class CropSolver(Solver):
     """Output is top-left HxW of input (validator crops automatically)."""
     name = "crop_top_left"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             H, W = out.shape
@@ -128,7 +127,7 @@ class ShiftSolver(Solver):
     """
     name = "shift"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine the shift (dh, dw) — must be consistent across all pairs
         shift = None
@@ -224,7 +223,7 @@ class TileSolver(Solver):
     """
     name = "tile"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine tile factor
         tf = None
@@ -275,7 +274,7 @@ class KroneckerSolver(Solver):
     """
     name = "kronecker"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine k
         k = None
@@ -394,7 +393,7 @@ class ConcatRepeatSolver(Solver):
     """
     name = "concat_repeat"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine direction (rows or cols) and K
         direction = None
@@ -479,13 +478,13 @@ class ConditionalSliceColorMapSolver(Solver):
     """
     name = "slice_separators_color_map"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Find the separator structure (must be consistent across pairs)
         sep_info = None  # (axis, index, side, color_map)
         for inp, out in pairs:
             H_in, W_in = inp.shape
-            H_out, W_out = out.shape
+            _H_out, _W_out = out.shape
             # Try horizontal separator (a column of same color)
             found = None
             for sep_idx in range(W_in):

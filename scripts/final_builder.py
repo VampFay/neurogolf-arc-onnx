@@ -8,20 +8,21 @@ Strategy:
 4. Apply memory golf optimizations
 5. Build final submission.zip
 """
-import sys, os, json, time, zipfile, math, re
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import numpy as np
-import onnx
-import onnx.helper as h
-from onnx import TensorProto
-import onnxruntime as ort
+import json
+import os
+import sys
+import time
+import zipfile
 
-from neurogolf import arc_data, validator, faithful_scorer
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from advanced_detectors import try_advanced_detectors
+from comprehensive_pipeline import try_all_detectors
+
+from neurogolf import arc_data, faithful_scorer, validator
 from neurogolf.aggressive_pipeline import get_aggressive_solvers
 from neurogolf.solvers.base import run_solvers
-from comprehensive_pipeline import try_all_detectors
-from advanced_detectors import try_advanced_detectors
 
 
 def strip_metadata(model):
@@ -43,7 +44,7 @@ def main():
     print("Combining: exploit + memory golf + direct + comprehensive + advanced detectors")
     print()
     
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     
     # Get all deterministic solvers
@@ -68,7 +69,6 @@ def main():
                 continue
             
             best_model = None
-            best_score = 0
             best_method = None
             best_cost = 0
             
@@ -77,7 +77,6 @@ def main():
                 result = run_solvers(task, solvers, verbose=False)
                 if result and result.eligible:
                     best_model = result.model
-                    best_score = result.score
                     best_method = result.solver_name
                     best_cost = result.cost
             except Exception:
@@ -86,12 +85,11 @@ def main():
             # Stage 2: comprehensive pattern detection
             if best_model is None:
                 try:
-                    model, method, score = try_all_detectors(task)
+                    model, method, _score = try_all_detectors(task)
                     if model is not None:
                         e = validator.evaluate_model(model, task)
                         if e["eligible_for_points"]:
                             best_model = model
-                            best_score = e["score"]
                             best_method = method
                             best_cost = e["cost"]
                 except Exception:
@@ -100,10 +98,9 @@ def main():
             # Stage 3: advanced CA/marker detectors
             if best_model is None:
                 try:
-                    model, method, score = try_advanced_detectors(task)
+                    model, method, _score = try_advanced_detectors(task)
                     if model is not None:
                         best_model = model
-                        best_score = score
                         best_method = method
                         best_cost = 0  # will compute below
                 except Exception:
@@ -140,15 +137,15 @@ def main():
         "output_path": output_path, "file_size_bytes": os.path.getsize(output_path),
         "pipeline": "final_unified",
     }
-    with open("/home/z/my-project/data/final_unified_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_unified_results.json"), "w") as f:
         json.dump({"summary": summary, "results": results}, f, indent=2)
     
-    print(f"\n=== Final Unified Submission Summary ===")
+    print("\n=== Final Unified Submission Summary ===")
     print(f"Solved: {solved}/400 ({100*solved/400:.1f}%)")
     print(f"Total expected score: {total_score:.2f}")
     print(f"Elapsed: {elapsed:.1f}s")
     print(f"Output: {output_path} ({summary['file_size_bytes']} bytes)")
-    print(f"\nSolver breakdown:")
+    print("\nSolver breakdown:")
     for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
         print(f"  {s:35s}: {c}")
     

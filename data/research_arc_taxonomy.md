@@ -3,7 +3,7 @@
 **Prepared for:** 2026 NeuroGolf Championship (small ONNX networks, 400 ARC-AGI v1 training tasks)
 **Author:** Research sub-agent
 **Date:** 2026 cycle, day 1
-**Method:** z-ai `web_search` + `page_reader` against primary sources (arcprize.org, arXiv HTML papers, GitHub READMEs, solver blog posts), cross-referenced with local copies of all 400 ARC-AGI v1 training tasks at `/home/z/my-project/data/arc_agi/data/training/`.
+**Method:** z-ai `web_search` + `page_reader` against primary sources (arcprize.org, arXiv HTML papers, GitHub READMEs, solver blog posts), cross-referenced with local copies of all 400 ARC-AGI v1 training tasks at `data/arc_agi/data/training/`.
 
 ---
 
@@ -161,7 +161,7 @@ The closest analog to our NeuroGolf setup: a **76K-parameter** model with **no p
 
 ## 3. Common transformation families (with example task IDs)
 
-Verified against the local 400-task corpus at `/home/z/my-project/data/arc_agi/data/training/`.
+Verified against the local 400-task corpus at `data/arc_agi/data/training/`.
 
 ### 3.1 Color substitution / palette mapping
 One-to-one color remap. Sometimes palette reduction (n→m colors).

@@ -73,3 +73,8 @@ scripts/audit_*
 # Duplicate/optimized submission
 download/submission_optimized.zip
 download/README.md
+*.zip
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/

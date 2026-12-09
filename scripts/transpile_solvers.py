@@ -33,18 +33,16 @@ The most honest thing to do is: only submit ONNX for tasks we can actually solve
 with a transpiled pattern. For LLM-solved tasks where we can't transpile, we
 save the Python solver as documentation but don't submit a broken ONNX.
 """
-import sys, os, json, glob, re
-sys.path.insert(0, "/home/z/my-project")
-import numpy as np
-import onnx
-import onnx.helper as h
-from onnx import TensorProto
-import onnxruntime as ort
+import json
+import os
+import re
+import sys
 
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-from neurogolf.exploit_solvers import _make_model
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from comprehensive_pipeline import try_all_detectors
+
+from neurogolf import arc_data, faithful_scorer, validator
 
 
 def transpile_python_solver(task, python_code):
@@ -54,7 +52,7 @@ def transpile_python_solver(task, python_code):
     pattern using our comprehensive detectors.
     """
     # First try all detectors directly on the task
-    model, method, score = try_all_detectors(task)
+    model, method, _score = try_all_detectors(task)
     if model is not None:
         return model, method
     
@@ -64,7 +62,7 @@ def transpile_python_solver(task, python_code):
 
 def main():
     """Transpile all LLM-solved Python solvers to ONNX."""
-    solved_dir = "/home/z/my-project/data/llm_solvers"
+    solved_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "llm_solvers")
     
     # Find all LLM-solved task files
     solver_files = sorted([f for f in os.listdir(solved_dir) if f.startswith("task_") and f.endswith(".py") and "attempt" not in f])
@@ -82,13 +80,12 @@ def main():
             task = arc_data.load_task(tid)
             with open(os.path.join(solved_dir, sf)) as f:
                 code = f.read()
-            success, model, method = (False, None, None)
             model, method = transpile_python_solver(task, code)
             if model is not None:
                 # Validate
                 e = validator.evaluate_model(model, task)
                 if e["eligible_for_points"]:
-                    onnx_path = f"/home/z/my-project/data/llm_onnx/task_{tid:03d}.onnx"
+                    onnx_path = f"{os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}/data/llm_onnx/task_{tid:03d}.onnx"
                     os.makedirs(os.path.dirname(onnx_path), exist_ok=True)
                     with open(onnx_path, "wb") as f:
                         f.write(model.SerializeToString())
@@ -108,12 +105,12 @@ def main():
             print(f"  [ERR] task {tid}: {e}")
             failed += 1
     
-    print(f"\n=== Transpilation Summary ===")
+    print("\n=== Transpilation Summary ===")
     print(f"Transpiled: {transpiled}")
     print(f"Failed: {failed}")
     
     # Save results
-    with open("/home/z/my-project/data/transpilation_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "transpilation_results.json"), "w") as f:
         json.dump(results, f, indent=2)
     
     return transpiled, failed

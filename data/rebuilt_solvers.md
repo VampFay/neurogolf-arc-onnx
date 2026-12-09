@@ -1,7 +1,7 @@
 # Rebuilt Golf Solvers — Batch 1 Analysis
 
 **Agent:** batch-1 sub-agent
-**File modified:** `/home/z/my-project/neurogolf/memory_golf.py` (APPENDED only — no existing code changed)
+**File modified:** `neurogolf/memory_golf.py` (APPENDED only — no existing code changed)
 **Location:** Lines 2097–2638 (5 solver classes + `get_batch1_golf_solvers()` + `_make_exploit_model()` helper)
 
 ## Classes Created

@@ -1,7 +1,7 @@
 # NeuroGolf Codebase Audit Report
 
 **Date:** 2026-07-03
-**Scope:** `/home/z/my-project/neurogolf/` and supporting scripts
+**Scope:** `neurogolf/` and supporting scripts
 **Current state:** 16/400 tasks solved, total score ≈ 300 (leader has ~8002)
 
 ---

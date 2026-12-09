@@ -21,19 +21,24 @@ Five critical research findings drive the plan:
       → 400 tasks × $0.85 = $340 in API costs gets ~370 tasks solved.
 """
 import os
-import sys
+
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle,
-    ListFlowable, ListItem, KeepTogether
-)
-from reportlab.lib.enums import TA_LEFT, TA_JUSTIFY
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen import canvas
+from reportlab.platypus import (
+    ListFlowable,
+    ListItem,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
 # Register fonts
 FONT_PATHS = {
@@ -259,7 +264,7 @@ def build_research_synthesis():
     s.append(P("1. Research Synthesis", "H1"))
     s.append(P(
         "Before drafting this plan, I launched five parallel research streams. Their "
-        "outputs (saved as Markdown reports under <code>/home/z/my-project/data/</code>) "
+        "outputs (saved as Markdown reports under <code>data/</code>) "
         "total 2,359 lines of primary-source findings. The most actionable insights from "
         "each stream are summarized below; the full reports are referenced throughout.",
         "Body"))
@@ -270,18 +275,18 @@ def build_research_synthesis():
         "extracted the body text. Three findings stand out:",
         "Body"))
     s.append(bullets([
-        "<b>\"Compile, Don't Train\" (souldrive, 270th, 21 days ago)</b> — Posted a runnable "
+        ("<b>\"Compile, Don't Train\" (souldrive, 270th, 21 days ago)</b> — Posted a runnable "
         "Kaggle notebook proving that compiled opset-10 ONNX from ARC DSL programs beats "
         "trained CNNs by ~2× on held-out. Their honest ceiling: ~3,400 local points "
-        "(below Bronze cutoff). The post lists 7 reusable ONNX-golf patterns.",
-        "<b>\"NeuroGolf Survival Kit\" (Georgy Mamarin, 528th, 11 days ago)</b> — Lost a "
+        "(below Bronze cutoff). The post lists 7 reusable ONNX-golf patterns."),
+        ("<b>\"NeuroGolf Survival Kit\" (Georgy Mamarin, 528th, 11 days ago)</b> — Lost a "
         "full submission to one bad TopK node. Built a public local scorer that reproduces "
         "the official ORT 1.24.4 cost computation exactly, plus a per-file validator + "
-        "<code>diagnose()</code> function. TopK is NOT banned (myth busted).",
-        "<b>\"Proposal: file-size scoring\" (ymg_aq, 18th, 2 months ago)</b> — Demonstrated "
+        "<code>diagnose()</code> function. TopK is NOT banned (myth busted)."),
+        ("<b>\"Proposal: file-size scoring\" (ymg_aq, 18th, 2 months ago)</b> — Demonstrated "
         "a static-scorer exploit that can score 25 on arbitrary tasks (theoretical 10,000). "
         "Host pushed back. Implies the leaderboard may contain exploit-driven scores we "
-        "can't easily replicate; focus on real algorithmic solutions instead.",
+        "can't easily replicate; focus on real algorithmic solutions instead."),
     ]))
 
     s.append(P("1.2 ONNX Minimization (measured byte savings)", "H2"))
@@ -366,19 +371,19 @@ def build_research_synthesis():
         "The most impactful findings:",
         "Body"))
     s.append(bullets([
-        "<b>MirrorConcatSolver is broken</b> — flips the 30×30 padded input instead of the "
+        ("<b>MirrorConcatSolver is broken</b> — flips the 30×30 padded input instead of the "
         "actual grid, producing garbage in the padding region. Fix: bake expected output "
-        "dims as Slice constants. Estimated +5 tasks.",
-        "<b>ScaleUpSolver emits malformed shape</b> — output is (1,10,60,60) instead of "
+        "dims as Slice constants. Estimated +5 tasks."),
+        ("<b>ScaleUpSolver emits malformed shape</b> — output is (1,10,60,60) instead of "
         "(1,10,30,30). The local runtime falls back to lenient merge; the competition "
-        "validator may not. Fix: add a final Slice. Protects 2 existing solves.",
-        "<b>filters.py is dead code</b> — never wired into the dispatcher. 161 LOC of "
-        "ConvFilter solver unused.",
-        "<b>multi_rule_ca is 14× too large</b> — uses 10×10×3×3 = 900 params when "
+        "validator may not. Fix: add a final Slice. Protects 2 existing solves."),
+        ("<b>filters.py is dead code</b> — never wired into the dispatcher. 161 LOC of "
+        "ConvFilter solver unused."),
+        ("<b>multi_rule_ca is 14× too large</b> — uses 10×10×3×3 = 900 params when "
         "typically only 4 colors are used. Pruning to 4×4×3×3 = 36 params drops cost "
-        "from 4777 to ~1100, scoring +1.5 pts/task.",
-        "<b>No test suite, no regression detection, no golden results file</b> — every "
-        "change is a coin flip on whether it regresses.",
+        "from 4777 to ~1100, scoring +1.5 pts/task."),
+        ("<b>No test suite, no regression detection, no golden results file</b> — every "
+        "change is a coin flip on whether it regresses."),
     ]))
     return s
 
@@ -474,13 +479,13 @@ def build_phase_0():
     s.append(P("<b>What:</b>", "H3"))
     s.append(bullets([
         "Install <code>onnxruntime==1.24.4</code> in a separate virtualenv (don't pollute our main env)",
-        "Build <code>neurogolf/faithful_scorer.py</code> that mirrors the official cost computation: "
+        ("Build <code>neurogolf/faithful_scorer.py</code> that mirrors the official cost computation: "
         "<code>params = sum of initializer element counts</code>, "
         "<code>memory = sum of intermediate tensor sizes (in bytes)</code>, "
         "<code>cost = params + memory</code>, "
-        "<code>score = max(1, 25 - ln(cost))</code>",
-        "Add a <code>diagnose(model)</code> function that reports the exact gate a file "
-        "dies at: load → size check → banned-op scan → runtime probe → scorability check",
+        "<code>score = max(1, 25 - ln(cost))</code>"),
+        ("Add a <code>diagnose(model)</code> function that reports the exact gate a file "
+        "dies at: load → size check → banned-op scan → runtime probe → scorability check"),
         "Add a pre-submit batch validator that runs all 400 files through the faithful scorer",
     ]))
     s.append(P("<b>Effort:</b> 2 hours · <b>Dependency:</b> none · <b>Success:</b> "
@@ -627,10 +632,10 @@ def build_phase_1():
         "Body"))
     s.append(P("<b>What:</b>", "H3"))
     s.append(bullets([
-        "Add <code>dsl.single_layer_conv2d_int8(weight, bias=None)</code> that emits "
-        "<code>QuantizeLinear → QLinearConv (no bias) → DequantizeLinear</code>",
-        "Add a float32 bias via a separate <code>Add</code> node if needed "
-        "(QLinearConv with int32 bias is rejected by ORT 1.27 — known bug)",
+        ("Add <code>dsl.single_layer_conv2d_int8(weight, bias=None)</code> that emits "
+        "<code>QuantizeLinear → QLinearConv (no bias) → DequantizeLinear</code>"),
+        ("Add a float32 bias via a separate <code>Add</code> node if needed "
+        "(QLinearConv with int32 bias is rejected by ORT 1.27 — known bug)"),
         "Use this path automatically when the weight has &gt; 30 elements (break-even point)",
         "Apply to color_map, cellular_automaton, multi_rule_ca, conv_filter solvers",
     ]))
@@ -656,8 +661,8 @@ def build_phase_1():
         "Body"))
     s.append(P("<b>What:</b>", "H3"))
     s.append(bullets([
-        "Build a utility <code>dsl.memory_golf_wrap(model, content_bbox)</code> that "
-        "wraps any model with: Pad-input-down → run-model → Pad-output-up",
+        ("Build a utility <code>dsl.memory_golf_wrap(model, content_bbox)</code> that "
+        "wraps any model with: Pad-input-down → run-model → Pad-output-up"),
         "Detect content bounding box from the input grid (top-left, bottom-right non-zero cells)",
         "Apply this wrapper to every solver that produces intermediate tensors &gt; 1000 elements",
         "Specifically target: kronecker, multi_rule_ca, flood fill (Phase 2)",
@@ -692,12 +697,12 @@ def build_phase_2():
         "Body"))
     s.append(P("<b>What:</b>", "H3"))
     s.append(bullets([
-        "Extend <code>MultiRuleCASolver</code> to try all three neighbor sets "
-        "(4-neighbor, 8-neighbor, diagonal-only) — partially done, finish it",
-        "Add <code>CountColorCASolver</code>: cell of color X with K neighbors of color Y "
-        "becomes color (K mod 10) — handles count-to-color tasks",
-        "Add <code>PositionalCASolver</code>: rules that fire only in specific rows/cols "
-        "(e.g., \"even rows only\")",
+        ("Extend <code>MultiRuleCASolver</code> to try all three neighbor sets "
+        "(4-neighbor, 8-neighbor, diagonal-only) — partially done, finish it"),
+        ("Add <code>CountColorCASolver</code>: cell of color X with K neighbors of color Y "
+        "becomes color (K mod 10) — handles count-to-color tasks"),
+        ("Add <code>PositionalCASolver</code>: rules that fire only in specific rows/cols "
+        "(e.g., \"even rows only\")"),
         "Add <code>ChainedCASolver</code>: apply rule A then rule B in sequence (chain two CA models)",
     ]))
     s.append(P("<b>Effort:</b> 4 hours · <b>Gain:</b> +30-50 tasks (~+550 score)",
@@ -919,9 +924,9 @@ def build_phase_4():
     s.append(P("Step 4.2 — Build the LLM synthesis pipeline", "H2"))
     s.append(P("<b>What:</b> Build <code>neurogolf/llm_synth.py</code>:", "Body"))
     s.append(bullets([
-        "For each unsolved task, construct a prompt with: (a) ARC task ID, (b) all "
+        ("For each unsolved task, construct a prompt with: (a) ARC task ID, (b) all "
         "input/output pairs as ASCII art, (c) the I/O tensor convention, (d) the ONNX "
-        "op reference, (e) instructions to write onnxscript code that minimizes params+bytes",
+        "op reference, (e) instructions to write onnxscript code that minimizes params+bytes"),
         "Call Gemini 3.5 Flash High via the API (32 parallel samples per task)",
         "Execute each generated onnxscript snippet locally; validate against all pairs",
         "If at least one sample produces an eligible model, ship the smallest",
@@ -1134,16 +1139,16 @@ def build_risks():
         "At each phase exit, decide whether to continue to the next phase or pivot:",
         "Body"))
     s.append(bullets([
-        "<b>After Phase 0 (Day 1):</b> If Kaggle submission scores 0, the I/O convention is "
-        "wrong — immediately halt all other work and re-derive the convention.",
-        "<b>After Phase 2 (Day 5):</b> If coverage is &lt; 60 tasks (vs. target 80-100), the "
-        "CA/flood-fill solvers are failing — pivot to LLM synthesis early.",
-        "<b>After Phase 3 (Day 8):</b> If transpiler covers &lt; 100 tasks (vs. target 150), "
-        "the arc-dsl approach isn't working — pivot fully to LLM synthesis.",
-        "<b>After Phase 4 (Day 10):</b> If LLM synthesis succeeded on &lt; 30 tasks, the API "
-        "or prompts need work — extend Phase 4 by one day before Phase 5.",
-        "<b>At any point:</b> If we cross rank ~100 on the leaderboard, the marginal "
-        "value of further work drops sharply — consider stopping and locking in the rank.",
+        ("<b>After Phase 0 (Day 1):</b> If Kaggle submission scores 0, the I/O convention is "
+        "wrong — immediately halt all other work and re-derive the convention."),
+        ("<b>After Phase 2 (Day 5):</b> If coverage is &lt; 60 tasks (vs. target 80-100), the "
+        "CA/flood-fill solvers are failing — pivot to LLM synthesis early."),
+        ("<b>After Phase 3 (Day 8):</b> If transpiler covers &lt; 100 tasks (vs. target 150), "
+        "the arc-dsl approach isn't working — pivot fully to LLM synthesis."),
+        ("<b>After Phase 4 (Day 10):</b> If LLM synthesis succeeded on &lt; 30 tasks, the API "
+        "or prompts need work — extend Phase 4 by one day before Phase 5."),
+        ("<b>At any point:</b> If we cross rank ~100 on the leaderboard, the marginal "
+        "value of further work drops sharply — consider stopping and locking in the rank."),
     ]))
     return s
 
@@ -1205,7 +1210,7 @@ def build_summary():
 
 
 def main():
-    out_path = "/home/z/my-project/download/NeuroGolf_Implementation_Plan.pdf"
+    out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "NeuroGolf_Implementation_Plan.pdf")
     doc = SimpleDocTemplate(
         out_path, pagesize=A4,
         leftMargin=MARGIN_L, rightMargin=MARGIN_R,

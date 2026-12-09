@@ -11,25 +11,23 @@ Each solver takes a task dict and returns an ONNX model or None.
 """
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import onnx
 import onnx.helper as h
 from onnx import TensorProto
 
-from .solvers.base import Solver
-from . import dsl
 from .arc_data import get_pairs
-from .constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-
+from .constants import INPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS, OUTPUT_NAME
+from .solvers.base import Solver
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 
-def _io_value_info(name: str, shape=list(IO_SHAPE)):
+def _io_value_info(name: str, shape=None):
+    if shape is None:
+        shape = list(IO_SHAPE)
     return h.make_tensor_value_info(name, TensorProto.FLOAT, shape)
 
 
@@ -237,7 +235,7 @@ class Task39Solver(Solver):
     """Extract the top-left 3x3 of the bounding box of non-zero cells."""
     name = "task39_extract_topleft"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Verify the rule: output is the top-left 3x3 of the bounding box
         for inp, out in pairs:
@@ -341,7 +339,7 @@ class Task38Solver(Solver):
     """
     name = "task38_count_2x2_blocks"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Verify the rule
         counts = []
@@ -462,7 +460,7 @@ class Task293Solver(Solver):
     """
     name = "task293_intersection_switch"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -487,20 +485,16 @@ class Task293Solver(Solver):
                 right = int(inp[r, c+1]) if c < W-1 else 0
                 # Case A: cell on V stripe, H stripe crosses
                 if up == cell and down == cell:
-                    if left != cell and left != 0:
-                        if expected == left:
-                            continue
-                    if right != cell and right != 0:
-                        if expected == right:
-                            continue
+                    if left != cell and left != 0 and expected == left:
+                        continue
+                    if right != cell and right != 0 and expected == right:
+                        continue
                 # Case B: cell on H stripe, V stripe crosses
                 if left == cell and right == cell:
-                    if up != cell and up != 0:
-                        if expected == up:
-                            continue
-                    if down != cell and down != 0:
-                        if expected == down:
-                            continue
+                    if up != cell and up != 0 and expected == up:
+                        continue
+                    if down != cell and down != 0 and expected == down:
+                        continue
                 return False
         return True
 
@@ -675,7 +669,7 @@ class Task102Solver(Solver):
     """
     name = "task102_fill_hollow_5"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -779,7 +773,7 @@ class Task7Solver(Solver):
     """
     name = "task7_diagonal_pattern"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -988,7 +982,7 @@ class Task36Solver(Solver):
     """
     name = "task36_extract_color_bbox"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Find which color is the "extracted" one
         target_color = None
@@ -1130,7 +1124,7 @@ class Task278Solver(Solver):
     """
     name = "task278_3x3_around_2"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -1154,9 +1148,8 @@ class Task278Solver(Solver):
                     for dr in [-1, 0, 1]:
                         for dc in [-1, 0, 1]:
                             nr, nc = r + dr, c + dc
-                            if 0 <= nr < H and 0 <= nc < W:
-                                if expected[nr, nc] == 0:
-                                    expected[nr, nc] = 3
+                            if 0 <= nr < H and 0 <= nc < W and expected[nr, nc] == 0:
+                                expected[nr, nc] = 3
         return np.array_equal(expected, out)
 
 
@@ -1212,7 +1205,7 @@ class Task17Solver(Solver):
     """
     name = "task17_fill_tiled"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Determine tile size from input
         # Try 3x3, 4x4, 5x5
@@ -1298,7 +1291,7 @@ class Task89Solver(Solver):
     """
     name = "task89_marker_shift"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         # Too complex; skip for now.
         return None
 
@@ -1314,7 +1307,7 @@ class Task230Solver(Solver):
     """
     name = "task230_diagonal_marker"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -1346,10 +1339,8 @@ class Task230Solver(Solver):
                         (r+2, c+2, 4),  # SE
                     ]
                     for cr, cc, color in corners:
-                        if 0 <= cr < H and 0 <= cc < W:
-                            if inp[cr, cc] == 0:
-                                if out[cr, cc] != color:
-                                    return False
+                        if 0 <= cr < H and 0 <= cc < W and inp[cr, cc] == 0 and out[cr, cc] != color:
+                            return False
                             # else: keep input
         # Verify no other changes
         for r in range(H):
@@ -1361,12 +1352,18 @@ class Task230Solver(Solver):
                 is_corner = False
                 for dr, dc, color in [(-1, -1, 1), (-1, 2, 2), (2, -1, 3), (2, 2, 4)]:
                     br, bc = r - dr, c - dc
-                    if 0 <= br < H-1 and 0 <= bc < W-1:
-                        if (inp[br, bc] == 5 and inp[br+1, bc] == 5 and
-                            inp[br, bc+1] == 5 and inp[br+1, bc+1] == 5):
-                            if inp[r, c] == 0 and out[r, c] == color:
-                                is_corner = True
-                                break
+                    if (
+                        0 <= br < H - 1
+                        and 0 <= bc < W - 1
+                        and inp[br, bc] == 5
+                        and inp[br + 1, bc] == 5
+                        and inp[br, bc + 1] == 5
+                        and inp[br + 1, bc + 1] == 5
+                        and inp[r, c] == 0
+                        and out[r, c] == color
+                    ):
+                        is_corner = True
+                        break
                 if not is_corner:
                     return False
         return True
@@ -1438,13 +1435,7 @@ def _build_task230_model(H, W) -> onnx.ModelProto:
     # We want to slice to H rows. So slice [0:H].
     # Similarly for cols.
 
-    # Let me build each corner mask:
-    corner_specs = [
-        ("NW", 1, 1, 1, 1, 0, 0, 1),  # NW: top=1, left=1, then slice [0:H, 0:W]
-        ("NE", 1, 2, 0, 0, 1, 2, 2),  # NE: top=1, right=2, then slice [0:H, 0:W]
-        ("SW", 2, 1, 0, 0, 2, 1, 1),  # SW: bottom=2, left=1, then slice [0:H, 0:W]
-        ("SE", 2, 2, 0, 0, 2, 2, 2),  # SE: bottom=2, right=2, then slice [0:H, 0:W]
-    ]
+    # Build each corner mask directly:
     # Wait I'm overcomplicating. Let me just do it directly.
     # block_f shape: (1, 1, H-1, W-1). Pad to (1, 1, H+2, W+2) with 1 row/col on each side.
     # padded[r+1, c+1] = block_f[r, c].
@@ -1560,7 +1551,7 @@ class Task71Solver(Solver):
     """
     name = "task71_1_to_2"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -1684,7 +1675,7 @@ class Task165Solver(Solver):
     """
     name = "task165_vertical_line"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if not self._verify_pair(inp, out):
@@ -1726,10 +1717,9 @@ class Task165Solver(Solver):
         for r in range(H):
             for c in range(W):
                 if c == line_col:
-                    if out[r, c] != line_color and inp[r, c] != out[r, c]:
+                    if out[r, c] != line_color and inp[r, c] != out[r, c] and inp[r, c] == 0:
                         # The line column should have line_color where input was 0
-                        if inp[r, c] == 0 and out[r, c] != line_color:
-                            return False
+                        return False
                 else:
                     if inp[r, c] != out[r, c]:
                         return False
@@ -1865,7 +1855,7 @@ class GolfColorMapSolver(Solver):
 class GolfCASolver(Solver):
     """CA rule with memory golf: cell of color X with >= threshold neighbors of Y → Z."""
     name = "golf_ca"
-    NEIGHBORS_8 = [(-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1)]
+    NEIGHBORS_8 = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
     def attempt(self, task):
         pairs = get_pairs(task)
@@ -2131,8 +2121,8 @@ class GolfConditionalSolver(Solver):
     Search X in input colors, Y in input colors (incl 0), Z in output colors.
     Tries both 4-neighbor and 8-neighbor variants. Memory golf with max input size."""
     name = "golf_conditional"
-    NB4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-    NB8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+    NB4 = ((-1, 0), (1, 0), (0, -1), (0, 1))
+    NB8 = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 
     def attempt(self, task):
         pairs = get_pairs(task)
@@ -2380,7 +2370,7 @@ class GolfScaleSolver(Solver):
     """Scale by integer factor (kh, kw). Tries symmetric k=2,3,4 and asymmetric pairs.
     Uses Resize op. Memory golf: Slice to max content, Resize, Pad back."""
     name = "golf_scale"
-    CANDIDATES = [(2, 2), (3, 3), (4, 4), (2, 3), (3, 2), (2, 4), (4, 2), (3, 4), (4, 3)]
+    CANDIDATES = ((2, 2), (3, 3), (4, 4), (2, 3), (3, 2), (2, 4), (4, 2), (3, 4), (4, 3))
 
     def attempt(self, task):
         pairs = get_pairs(task)
@@ -2504,8 +2494,8 @@ class GolfMultiRuleCASolver(Solver):
     Tries 4-neighbor and 8-neighbor. Builds a single 3x3 Conv whose output channels encode
     the count of rule-firing neighbors per Z. Memory golf with max input size."""
     name = "golf_multirule_ca"
-    NB4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-    NB8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+    NB4 = ((-1, 0), (1, 0), (0, -1), (0, 1))
+    NB8 = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 
     def attempt(self, task):
         pairs = get_pairs(task)
@@ -2776,9 +2766,9 @@ class GolfNoiseRemovalSolver(Solver):
     them to 0. Uses a single 3x3 Conv with a per-color-diagonal kernel that
     counts same-color neighbors per channel. Memory golf."""
     name = "golf_noise_removal"
-    NEIGHBORS_8 = [(-1, -1), (-1, 0), (-1, 1),
+    NEIGHBORS_8 = ((-1, -1), (-1, 0), (-1, 1),
                    (0, -1),           (0, 1),
-                   (1, -1),  (1, 0),  (1, 1)]
+                   (1, -1),  (1, 0),  (1, 1))
 
     def attempt(self, task):
         pairs = get_pairs(task)
@@ -3353,7 +3343,7 @@ def _ubf_mirror_concat_model(mode, max_h, max_w):
     nodes.append(h.make_node("Constant", [], ["ft"], value=h.make_tensor("ftv", TensorProto.INT64, [1], [-1])))
     nodes.append(h.make_node("Constant", [], ["fa"], value=h.make_tensor("fav", TensorProto.INT64, [1], [axis])))
     nodes.append(h.make_node("Slice", ["inp_hw", "fs", "fe", "fa", "ft"], ["flipped"]))
-    if mode.endswith('lr') or mode.endswith('tb'):
+    if mode.endswith(('lr', 'tb')):
         nodes.append(h.make_node("Concat", ["inp_hw", "flipped"], ["concat"], axis=axis))
     else:
         nodes.append(h.make_node("Concat", ["flipped", "inp_hw"], ["concat"], axis=axis))

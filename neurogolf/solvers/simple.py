@@ -5,21 +5,19 @@ These cover the most common ARC patterns with very small networks.
 """
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import onnx
 
-from .base import Solver
 from .. import dsl
-from ..arc_data import get_pairs, get_train_pairs
+from ..arc_data import get_pairs
+from .base import Solver
 
 
 class IdentitySolver(Solver):
     """Solves tasks where output == input."""
     name = "identity"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Need same shapes everywhere AND same content
         for inp, out in pairs:
@@ -36,7 +34,7 @@ class ColorMapSolver(Solver):
     """
     name = "color_map"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # Shapes must match
         for inp, out in pairs:
@@ -70,7 +68,7 @@ class ConstantSolver(Solver):
     """
     name = "constant"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         outs = [p[1] for p in pairs]
         # All outputs must be identical
@@ -89,7 +87,7 @@ class BiasColorMapSolver(Solver):
     """
     name = "bias_color_map"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if inp.shape != out.shape:
@@ -130,7 +128,7 @@ class ReplaceColorSolver(Solver):
     """
     name = "replace_color"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if inp.shape != out.shape:

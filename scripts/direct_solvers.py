@@ -2,10 +2,14 @@
 Direct task solvers — I analyzed each task and wrote the transformation rule.
 Each function takes a grid (2D numpy array) and returns the transformed grid.
 """
-import numpy as np
+import os
 import sys
-sys.path.insert(0, "/home/z/my-project")
-from neurogolf import arc_data, validator, faithful_scorer
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from neurogolf import arc_data
+
 
 # === Task 3 (017c7c7b) ===
 # Rule: Replace color 1 with color 2, then append first K rows (K = out_h - in_h)
@@ -71,7 +75,7 @@ def solve_task13(grid):
 # Let me try: assign colors 1,2,3,4 to the 4 groups of 5, but in the order they appear
 def solve_task10(grid):
     # Find columns that have 5s
-    cols_with_5 = sorted(set(j for j in range(grid.shape[1]) if (grid[:, j] == 5).any()))
+    cols_with_5 = sorted({j for j in range(grid.shape[1]) if (grid[:, j] == 5).any()})
     if not cols_with_5:
         return grid
     # Group consecutive columns (each group is one vertical line)
@@ -155,7 +159,6 @@ def solve_task17(grid):
             if result[i, j] == 0:
                 # Find the correct value from the pattern
                 for offset in range(period):
-                    src_j = (j + offset) % period
                     # Check if any row has a non-zero value at this position in the pattern
                     for src_i in range(H):
                         src_col = (j - offset) % period

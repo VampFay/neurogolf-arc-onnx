@@ -11,14 +11,11 @@ and picks the smallest correct model.
 from __future__ import annotations
 
 import abc
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
-import numpy as np
 import onnx
 
-from .. import dsl, validator
-from ..arc_data import get_pairs, get_train_pairs, get_test_pairs
+from .. import validator
 
 
 @dataclass
@@ -32,7 +29,7 @@ class SolverResult:
     score: float
     note: str = ""
 
-    def __lt__(self, other: "SolverResult") -> bool:
+    def __lt__(self, other: SolverResult) -> bool:
         # Prefer eligible first, then lower cost
         if self.eligible != other.eligible:
             return self.eligible
@@ -45,15 +42,15 @@ class Solver(abc.ABC):
     name: str = "base"
 
     @abc.abstractmethod
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         """Try to solve the task. Return ONNX model or None."""
         ...
 
-    def solve(self, task: dict) -> Optional[SolverResult]:
+    def solve(self, task: dict) -> SolverResult | None:
         """Try to solve, validate, and return a SolverResult (or None)."""
         try:
             model = self.attempt(task)
-        except Exception:
+        except Exception:  # noqa: BLE001
             return None
         if model is None:
             return None
@@ -73,7 +70,7 @@ class Solver(abc.ABC):
         )
 
 
-def run_solvers(task: dict, solvers: list[Solver], verbose: bool = False) -> Optional[SolverResult]:
+def run_solvers(task: dict, solvers: list[Solver], verbose: bool = False) -> SolverResult | None:
     """Run a list of solvers; return the best (HIGHEST score) eligible result."""
     results: list[SolverResult] = []
     for s in solvers:

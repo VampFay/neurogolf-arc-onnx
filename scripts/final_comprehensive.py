@@ -2,18 +2,22 @@
 Final comprehensive submission builder.
 Rebuilds submission.zip from scratch, applying ALL detectors in priority order.
 """
-import sys, os, json, time, zipfile
-sys.path.insert(0, "/home/z/my-project")
-sys.path.insert(0, "/home/z/my-project/scripts")
-import numpy as np
-import onnx
-from neurogolf import arc_data, validator, faithful_scorer
-from neurogolf.aggressive_pipeline import get_aggressive_solvers
-from neurogolf.solvers.base import run_solvers
-from comprehensive_pipeline import try_all_detectors
+import json
+import os
+import sys
+import time
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from advanced_detectors import try_advanced_detectors
+from comprehensive_pipeline import try_all_detectors
 from exhaustive_solver import try_exhaustive
 from extended_detectors import try_extended_detectors
+
+from neurogolf import arc_data, faithful_scorer, validator
+from neurogolf.aggressive_pipeline import get_aggressive_solvers
+from neurogolf.solvers.base import run_solvers
 
 
 def _strip_metadata(model):
@@ -30,7 +34,7 @@ def _strip_metadata(model):
 
 def main():
     print("=== FINAL COMPREHENSIVE SUBMISSION BUILDER ===")
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     
     solvers = get_aggressive_solvers()
     print(f"Loaded {len(solvers)} deterministic solvers")
@@ -52,7 +56,6 @@ def main():
                 continue
             
             best_model = None
-            best_score = 0
             best_method = None
             
             # Stage 1: aggressive pipeline (exploit + memory golf + direct solvers)
@@ -60,7 +63,6 @@ def main():
                 result = run_solvers(task, solvers, verbose=False)
                 if result and result.eligible:
                     best_model = result.model
-                    best_score = result.score
                     best_method = result.solver_name
             except Exception:
                 pass
@@ -68,12 +70,11 @@ def main():
             # Stage 2: comprehensive pattern detection
             if best_model is None:
                 try:
-                    model, method, score = try_all_detectors(task)
+                    model, method, _score = try_all_detectors(task)
                     if model is not None:
                         e = validator.evaluate_model(model, task)
                         if e["eligible_for_points"]:
                             best_model = model
-                            best_score = e["score"]
                             best_method = method
                 except Exception:
                     pass
@@ -81,10 +82,9 @@ def main():
             # Stage 3: advanced CA/marker detectors
             if best_model is None:
                 try:
-                    model, method, score = try_advanced_detectors(task)
+                    model, method, _score = try_advanced_detectors(task)
                     if model is not None:
                         best_model = model
-                        best_score = score
                         best_method = method
                 except Exception:
                     pass
@@ -97,7 +97,6 @@ def main():
                         e = validator.evaluate_model(model, task)
                         if e["eligible_for_points"]:
                             best_model = model
-                            best_score = e["score"]
                             best_method = method
                 except Exception:
                     pass
@@ -105,10 +104,9 @@ def main():
             # Stage 5: extended detectors (quilt, kronecker variants)
             if best_model is None:
                 try:
-                    model, method, score = try_extended_detectors(task)
+                    model, method, _score = try_extended_detectors(task)
                     if model is not None:
                         best_model = model
-                        best_score = score
                         best_method = method
                 except Exception:
                     pass
@@ -139,15 +137,15 @@ def main():
         "elapsed_sec": elapsed, "breakdown": breakdown,
         "file_size_bytes": os.path.getsize(output_path),
     }
-    with open("/home/z/my-project/data/final_comprehensive_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "final_comprehensive_results.json"), "w") as f:
         json.dump({"summary": summary, "results": results}, f, indent=2)
     
-    print(f"\n=== FINAL COMPREHENSIVE SUBMISSION ===")
+    print("\n=== FINAL COMPREHENSIVE SUBMISSION ===")
     print(f"Solved: {solved}/400 ({100*solved/400:.1f}%)")
     print(f"Total expected score: {total_score:.2f}")
     print(f"Elapsed: {elapsed:.1f}s")
     print(f"Output: {output_path} ({summary['file_size_bytes']} bytes)")
-    print(f"\nSolver breakdown:")
+    print("\nSolver breakdown:")
     for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
         print(f"  {s:35s}: {c}")
     

@@ -15,23 +15,29 @@ Adds many new exploit and golf solver archetypes to maximize coverage:
 - Then fall back to existing solvers
 """
 from __future__ import annotations
-import sys, os, time, json, zipfile, math
-from typing import Optional
+
+import json
+import os
+import sys
+import time
+import zipfile
+
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-import onnxruntime as ort
 
-sys.path.insert(0, "/home/z/my-project")
-from neurogolf import arc_data, dsl, validator, faithful_scorer
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
-from neurogolf.solvers.base import Solver, SolverResult, run_solvers
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from neurogolf import arc_data
+from neurogolf.constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from neurogolf.exploit_solvers import (
-    ExploitIdentitySolver, ExploitFlipSolver, ExploitColorSwapSolver,
-    ExploitCropSolver, ExploitMirrorConcatSolver, _make_model,
+    ExploitColorSwapSolver,
+    ExploitCropSolver,
+    ExploitFlipSolver,
+    ExploitIdentitySolver,
+    ExploitMirrorConcatSolver,
+    _make_model,
 )
-
+from neurogolf.solvers.base import Solver, run_solvers
 
 # ─────────────────────────────────────────────────────────────────────────────
 # New exploit (cost=1) solvers — pure Slice/Concat/Transpose/Gather
@@ -345,21 +351,35 @@ def get_aggressive_solvers():
     ])
     # New direct solvers from direct_solvers_v2
     from .direct_solvers_v2 import (
-        AllDihedralSolver, GenericColorMapSolver, BoundingBoxSolver,
-        ConstantOutputSolver, CropToSingleColorRegionSolver,
-        ReplaceOneColorSolver, RemoveColorSolver, MaskOutColorSolver,
-        PadOutputSolver, ScaleUpNearestSolver,
+        AllDihedralSolver,
+        BoundingBoxSolver,
+        ConstantOutputSolver,
+        CropToSingleColorRegionSolver,
+        GenericColorMapSolver,
+        MaskOutColorSolver,
+        PadOutputSolver,
+        RemoveColorSolver,
+        ReplaceOneColorSolver,
+        ScaleUpNearestSolver,
     )
+
     # New direct solvers from direct_solvers_v3
     from .direct_solvers_v3 import (
-        KroneckerDiagSolver, KroneckerFullSolver, TileMirrorSolver,
-        ColorInvertSolver, ColorRotateSolver,
-        FirstRowBroadcastSolver, FirstColBroadcastSolver,
+        ColorInvertSolver,
+        ColorRotateSolver,
+        FirstColBroadcastSolver,
+        FirstRowBroadcastSolver,
+        KroneckerDiagSolver,
+        KroneckerFullSolver,
+        TileMirrorSolver,
     )
+
     # New direct solvers from direct_solvers_v4
     from .direct_solvers_v4 import (
-        ColorMapThenDihedralSolver, CropToNonZeroStaticSolver,
-        ConstantGridAnySizeSolver, AntiDiagKronSolver,
+        AntiDiagKronSolver,
+        ColorMapThenDihedralSolver,
+        ConstantGridAnySizeSolver,
+        CropToNonZeroStaticSolver,
     )
     solvers.extend([
         AllDihedralSolver(),
@@ -392,11 +412,11 @@ def get_aggressive_solvers():
         if fn:
             try:
                 solvers.extend(fn())
-            except Exception:
+            except (AttributeError, RuntimeError, TypeError, ValueError):
                 pass
     try:
         solvers.append(memory_golf.UniversalBruteForceSolver())
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         pass
     # Slightly more expensive exploit solvers
     solvers.extend([
@@ -405,7 +425,11 @@ def get_aggressive_solvers():
     ])
     # Regular solvers (highest cost)
     from neurogolf.solvers import (
-        simple, transforms, filters, advanced, patterns, cellular
+        advanced,
+        cellular,
+        patterns,
+        simple,
+        transforms,
     )
     solvers.extend([
         simple.IdentitySolver(),
@@ -430,7 +454,12 @@ def get_aggressive_solvers():
     return solvers
 
 
-def build_aggressive_submission(output_path="/home/z/my-project/download/submission.zip",
+_DEFAULT_SUBMISSION_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip"
+)
+
+
+def build_aggressive_submission(output_path=_DEFAULT_SUBMISSION_PATH,
                                  verbose=True, max_tasks=400):
     """Run the aggressive pipeline on all 400 tasks and build submission.zip."""
     solvers = get_aggressive_solvers()
@@ -448,13 +477,13 @@ def build_aggressive_submission(output_path="/home/z/my-project/download/submiss
             try:
                 task = arc_data.load_task(tid)
                 fname = arc_data.task_id_to_filename(tid)
-            except Exception as e:
+            except (OSError, ValueError, KeyError, IndexError) as e:
                 results.append({"task_id": tid, "filename": "?", "solver": "load_error",
                                 "cost": 0, "score": 0, "eligible": False, "error": str(e)})
                 continue
             try:
                 result = run_solvers(task, solvers, verbose=False)
-            except Exception as e:
+            except Exception:  # noqa: BLE001
                 result = None
             if result and result.eligible:
                 # Serialize the model with metadata stripped (already done in _make_model)
@@ -484,16 +513,16 @@ def build_aggressive_submission(output_path="/home/z/my-project/download/submiss
         "file_size_bytes": os.path.getsize(output_path),
         "pipeline": "aggressive",
     }
-    with open("/home/z/my-project/data/aggressive_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "aggressive_results.json"), "w") as f:
         json.dump({"summary": summary, "results": results}, f, indent=2)
 
     if verbose:
-        print(f"\n=== Aggressive Submission Summary ===")
+        print("\n=== Aggressive Submission Summary ===")
         print(f"Solved: {solved}/{max_tasks} ({100*solved/max_tasks:.1f}%)")
         print(f"Total expected score: {total_score:.2f}")
         print(f"Elapsed: {elapsed:.1f}s")
         print(f"Output: {output_path} ({summary['file_size_bytes']} bytes)")
-        print(f"\nSolver breakdown:")
+        print("\nSolver breakdown:")
         for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
             print(f"  {s:35s}: {c}")
     return summary

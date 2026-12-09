@@ -6,14 +6,12 @@ edge detection, contour filling, "fill between markers").
 """
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 import onnx
 
-from .base import Solver
 from .. import dsl
 from ..arc_data import get_pairs
+from .base import Solver
 
 
 def _conv_onehot(weight: np.ndarray, grid: np.ndarray) -> np.ndarray:
@@ -38,8 +36,6 @@ def _conv_onehot(weight: np.ndarray, grid: np.ndarray) -> np.ndarray:
                     w = weight[c_out, c_in, dh + half, dw + half]
                     if w == 0:
                         continue
-                    # Shift onehot[c_in] by (-dh, -dw) and accumulate
-                    shifted = np.zeros_like(onehot[0, c_in])
                     # Source: (i, j) in shifted comes from (i + dh, j + dw) in onehot
                     # Equivalent to: out[c_out, i, j] += w * onehot[c_in, i+dh, j+dw]
                     # Implement via slicing
@@ -87,7 +83,6 @@ def _color_substitution_filter(mapping: dict[int, int]) -> np.ndarray:
 def _mask_filter(mask_color: int) -> np.ndarray:
     """Pass through cell only if it equals mask_color."""
     # Actually this needs Mul not Conv — skip for now
-    pass
 
 
 def _neighbor_count_filter(target_color: int, threshold: int, output_color: int) -> np.ndarray:
@@ -116,11 +111,11 @@ class ConvFilterSolver(Solver):
     """Try a library of pre-defined 3x3 conv filters."""
     name = "conv_filter"
 
-    CANDIDATE_FILTERS = [
+    CANDIDATE_FILTERS = (
         ("identity", _identity_filter),
-    ]
+    )
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         # 1. Try identity (already covered by IdentitySolver, but cheap)
         # 2. Try every (target_color, output_color) neighbor count filter
@@ -144,7 +139,7 @@ class ColorSubstitutionSolver(Solver):
     """
     name = "color_substitution"
 
-    def attempt(self, task: dict) -> Optional[onnx.ModelProto]:
+    def attempt(self, task: dict) -> onnx.ModelProto | None:
         pairs = get_pairs(task)
         for inp, out in pairs:
             if inp.shape != out.shape:

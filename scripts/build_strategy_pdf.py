@@ -10,19 +10,26 @@ A focused technical strategy document covering:
   6. Risks & mitigations
 """
 import os
-import sys
+
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import mm, cm
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle,
-    ListFlowable, ListItem, KeepTogether, Image, HRFlowable
-)
-from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
+from reportlab.platypus import (
+    HRFlowable,
+    ListFlowable,
+    ListItem,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
 # Register fonts (use system fonts that exist)
 FONT_PATHS = {
@@ -439,10 +446,10 @@ def build_section_3():
     s = []
     s.append(P("3. Codebase Architecture", "H1"))
     s.append(P(
-        "The solution codebase lives at <code>/home/z/my-project/neurogolf/</code> and is "
+        "The solution codebase lives at <code>neurogolf/</code> and is "
         "structured as a Python package with clear separation between data, DSL, solvers, "
         "validation, and submission packing. All scripts are persisted under "
-        "<code>/home/z/my-project/scripts/</code> so they can be edited and re-run as we iterate "
+        "<code>scripts/</code> so they can be edited and re-run as we iterate "
         "(per the Script Persistence Rule).",
         "Body"))
     s.append(P("3.1 Module Map", "H2"))
@@ -701,7 +708,7 @@ def build_section_7():
     ]))
     s.append(Spacer(1, 8))
     s.append(P(
-        "All progress is logged in <code>/home/z/my-project/worklog.md</code> using a shared "
+        "All progress is logged in <code>worklog.md</code> using a shared "
         "multi-agent protocol so any future session can pick up where we left off. The "
         "submission file is regenerated from scratch each session by running "
         "<code>python3 -m neurogolf.build_submission</code>, so we are always shipping the "
@@ -714,7 +721,7 @@ def build_section_7():
 
 
 def main():
-    out_path = "/home/z/my-project/download/NeuroGolf_Strategy.pdf"
+    out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "NeuroGolf_Strategy.pdf")
     doc = SimpleDocTemplate(
         out_path, pagesize=A4,
         leftMargin=MARGIN_L, rightMargin=MARGIN_R,

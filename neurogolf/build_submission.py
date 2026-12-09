@@ -2,18 +2,30 @@
 neurogolf/build_submission.py — Build the Kaggle submission.zip.
 """
 from __future__ import annotations
-import json, os, sys, time, zipfile
-from pathlib import Path
-sys.path.insert(0, "/home/z/my-project")
 
-from neurogolf import arc_data, dsl, validator
-from neurogolf.solvers import (
-    simple, transforms, filters, advanced, patterns, cellular, run_solvers
-)
-from neurogolf import memory_golf
+import json
+import os
+import sys
+import time
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from neurogolf import arc_data, memory_golf
 from neurogolf.exploit_solvers import (
-    ExploitIdentitySolver, ExploitFlipSolver, ExploitColorSwapSolver,
-    ExploitCropSolver, ExploitMirrorConcatSolver,
+    ExploitColorSwapSolver,
+    ExploitCropSolver,
+    ExploitFlipSolver,
+    ExploitIdentitySolver,
+    ExploitMirrorConcatSolver,
+)
+from neurogolf.solvers import (
+    advanced,
+    cellular,
+    patterns,
+    run_solvers,
+    simple,
+    transforms,
 )
 
 
@@ -30,27 +42,27 @@ def get_all_solvers():
     # Memory golf task-specific solvers
     try:
         solvers.extend(memory_golf.get_memory_golf_solvers())
-    except:
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         pass
     # Rebuilt golf solvers
     try:
         solvers.extend(memory_golf.get_rebuilt_golf_solvers())
-    except:
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         pass
     # Batch 1 rebuilt solvers
     try:
         solvers.extend(memory_golf.get_batch1_golf_solvers())
-    except:
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         pass
     # Batch 2 rebuilt solvers
     try:
         solvers.extend(memory_golf.get_rebuilt_golf_solvers_batch2())
-    except:
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         pass
     # Universal brute force solver
     try:
         solvers.append(memory_golf.UniversalBruteForceSolver())
-    except:
+    except (AttributeError, RuntimeError, TypeError, ValueError):
         pass
     # Regular solvers
     solvers.extend([
@@ -76,7 +88,12 @@ def get_all_solvers():
     return solvers
 
 
-def build_submission(output_path="/home/z/my-project/download/submission.zip", verbose=True):
+_DEFAULT_SUBMISSION_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip"
+)
+
+
+def build_submission(output_path=_DEFAULT_SUBMISSION_PATH, verbose=True):
     solvers = get_all_solvers()
     results = []
     solved = 0
@@ -109,15 +126,15 @@ def build_submission(output_path="/home/z/my-project/download/submission.zip", v
     summary = {"solved": solved, "total": 400, "total_score": total_score,
                "elapsed_sec": elapsed, "breakdown": breakdown,
                "output_path": output_path, "file_size_bytes": os.path.getsize(output_path)}
-    with open("/home/z/my-project/data/submission_results.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "submission_results.json"), "w") as f:
         json.dump({"summary": summary, "results": results}, f, indent=2)
 
-    print(f"\n=== Submission Summary ===")
+    print("\n=== Submission Summary ===")
     print(f"Solved: {solved}/400 ({100*solved/400:.1f}%)")
     print(f"Total expected score: {total_score:.2f}")
     print(f"Elapsed: {elapsed:.1f}s")
     print(f"Output: {output_path} ({summary['file_size_bytes']} bytes)")
-    print(f"\nSolver breakdown:")
+    print("\nSolver breakdown:")
     for s, c in sorted(breakdown.items(), key=lambda x: -x[1]):
         print(f"  {s:35s}: {c}")
     return summary

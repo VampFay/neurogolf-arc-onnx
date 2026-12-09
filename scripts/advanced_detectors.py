@@ -7,14 +7,18 @@ For each possible (X, Y) where X = center color and Y = output color:
   
 This handles the 62 "same_size_small_change" tasks that are likely CA-like.
 """
-import sys, os, json, time, zipfile
-sys.path.insert(0, "/home/z/my-project")
+import json
+import os
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-from neurogolf import arc_data, validator, faithful_scorer, dsl
-from neurogolf.constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+
+from neurogolf import arc_data, validator
+from neurogolf.constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from neurogolf.exploit_solvers import _make_model
 
 
@@ -302,13 +306,13 @@ def try_advanced_detectors(task):
 
 def main():
     """Run advanced detectors on all unsolved tasks."""
-    with open("/home/z/my-project/data/unified_results.json") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "unified_results.json")) as f:
         d = json.load(f)
     unsolved = [r["task_id"] for r in d["results"] if not r.get("eligible")]
     print(f"Unsolved: {len(unsolved)}")
     
     # Open existing zip in append mode
-    output_path = "/home/z/my-project/download/submission.zip"
+    output_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download", "submission.zip")
     
     newly_solved = 0
     new_score = 0.0
@@ -334,10 +338,10 @@ def main():
                     new_score += score
                     breakdown[method] = breakdown.get(method, 0) + 1
                     print(f"  [OK] task {tid}: {method}, score={score:.2f}")
-            except Exception as e:
+            except Exception:
                 pass  # Silent failure
     
-    print(f"\n=== Advanced Detectors Summary ===")
+    print("\n=== Advanced Detectors Summary ===")
     print(f"Newly solved: {newly_solved}")
     print(f"New score: {new_score:.2f}")
     print(f"Breakdown: {breakdown}")

@@ -7,12 +7,12 @@ All charts follow typesetting/charts.md rules:
 - Legend outside or top-left horizontal, no border
 - Generous tight_layout padding
 
-Output: 4 PNG files in /home/z/my-project/scripts/charts/
+Output: 4 PNG files in scripts/charts/
 """
 import os
-import matplotlib
-import matplotlib.pyplot as plt
+
 import matplotlib.font_manager as fm
+import matplotlib.pyplot as plt
 import numpy as np
 
 # ── Font setup (Latin-only document, but include fallback) ──
@@ -38,7 +38,7 @@ TEXT = '#1b1d1e'
 # Stacked series palette — same hue, lightness variants
 SERIES = ['#1e4d63', '#2c6886', '#5a93b0', '#a3c3d4']
 
-OUT_DIR = '/home/z/my-project/scripts/charts'
+OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "charts")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

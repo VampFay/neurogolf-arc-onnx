@@ -1,8 +1,12 @@
 """Fixed batch 3 — corrected rules based on actual data analysis."""
-import numpy as np
+import os
 import sys
-sys.path.insert(0, "/home/z/my-project")
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from neurogolf import arc_data
+
 
 # Task 47: Cross pattern with intersection=2
 def solve_task47(grid):
@@ -56,15 +60,15 @@ def solve_task40(grid):
     # Check for horizontal boundaries (left/right columns all same color)
     left_color = None; right_color = None
     if H > 0:
-        left_vals = set(grid[i, 0] for i in range(H) if grid[i, 0] != 0)
-        right_vals = set(grid[i, -1] for i in range(H) if grid[i, -1] != 0)
+        left_vals = {grid[i, 0] for i in range(H) if grid[i, 0] != 0}
+        right_vals = {grid[i, -1] for i in range(H) if grid[i, -1] != 0}
         if len(left_vals) == 1: left_color = left_vals.pop()
         if len(right_vals) == 1: right_color = right_vals.pop()
     # Check for vertical boundaries (top/bottom rows all same color)
     top_color = None; bot_color = None
     if W > 0:
-        top_vals = set(grid[0, j] for j in range(W) if grid[0, j] != 0)
-        bot_vals = set(grid[-1, j] for j in range(W) if grid[-1, j] != 0)
+        top_vals = {grid[0, j] for j in range(W) if grid[0, j] != 0}
+        bot_vals = {grid[-1, j] for j in range(W) if grid[-1, j] != 0}
         if len(top_vals) == 1: top_color = top_vals.pop()
         if len(bot_vals) == 1: bot_color = bot_vals.pop()
     
@@ -87,7 +91,7 @@ def solve_task40(grid):
 # Task 45: Two same-color edge markers → fill row (already working, keep as is)
 def solve_task45(grid):
     result = grid.copy()
-    H, W = grid.shape
+    H, _W = grid.shape
     for i in range(H):
         if grid[i, 0] != 0 and grid[i, -1] != 0 and grid[i, 0] == grid[i, -1]:
             result[i, :] = grid[i, 0]
@@ -96,7 +100,7 @@ def solve_task45(grid):
 # Task 3: Color 1→2 + periodic extension (already working)
 def solve_task3(grid):
     result = np.where(grid == 1, 2, grid)
-    H, W = grid.shape
+    H, _W = grid.shape
     for P in range(1, H):
         if all(np.array_equal(result[i], result[i + P]) for i in range(H - P)):
             break
@@ -108,7 +112,7 @@ def solve_task3(grid):
 # Task 10: Color 5 → rank by height (already working)
 def solve_task10(grid):
     H, W = grid.shape
-    cols_with_5 = sorted(set(j for j in range(W) if (grid[:, j] == 5).any()))
+    cols_with_5 = sorted({j for j in range(W) if (grid[:, j] == 5).any()})
     if not cols_with_5: return grid
     groups = []; current = [cols_with_5[0]]
     for c in cols_with_5[1:]:
@@ -183,7 +187,7 @@ if __name__ == "__main__":
     # Save verified solvers
     if solved > 0:
         import json
-        with open("/home/z/my-project/data/verified_solvers.json", "w") as f:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "verified_solvers.json"), "w") as f:
             json.dump({"solved": solved, "total": total, 
                        "solvers": [name for name, fn, tid in [
                            ("task3", solve_task3, 3), ("task10", solve_task10, 10),

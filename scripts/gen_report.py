@@ -5,28 +5,37 @@ Uses TocDocTemplate + multiBuild for auto-generated clickable TOC.
 All colors come from palette.cascade (no hardcoded hex design values).
 All text content wrapped in Paragraph() (no plain strings in tables).
 """
+import hashlib
 import os
 import sys
-import hashlib
-import subprocess
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import inch, mm
+
+from PIL import Image as PILImage
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT, TA_JUSTIFY
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.pdfmetrics import registerFontFamily
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, PageBreak, CondPageBreak,
-    Table, TableStyle, Image, KeepTogether, HRFlowable, ListFlowable, ListItem,
+    CondPageBreak,
+    HRFlowable,
+    Image,
+    KeepTogether,
+    ListFlowable,
+    ListItem,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
 )
 from reportlab.platypus.tableofcontents import TableOfContents
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfbase.pdfmetrics import registerFontFamily
-from reportlab.pdfgen import canvas as canvas_mod
-from PIL import Image as PILImage
 
 # ── Path setup ──
-PDF_SKILL_DIR = '/home/z/my-project/skills/pdf'
+PDF_SKILL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills", "pdf")
 SCRIPTS_DIR = os.path.join(PDF_SKILL_DIR, 'scripts')
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
@@ -48,6 +57,7 @@ registerFontFamily('DejaVuSans', normal='DejaVuSans', bold='DejaVuSans')
 
 # Install font fallback for mixed CJK/Latin (one-line, mandatory)
 from pdf import install_font_fallback
+
 install_font_fallback()
 
 # ── Palette (from palette.cascade --title "2026 Mid-Year AI Industry Landscape Report" --mode minimal) ──
@@ -81,8 +91,8 @@ AVAILABLE_H  = PAGE_H - TOP_MARGIN - BOT_MARGIN
 H1_ORPHAN_THRESHOLD = AVAILABLE_H * 0.25
 MAX_KEEP_HEIGHT = PAGE_H * 0.40
 
-OUTPUT_DIR = '/home/z/my-project/scripts'
-DOWNLOAD_DIR = '/home/z/my-project/download'
+OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "download")
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 BODY_PDF = os.path.join(OUTPUT_DIR, 'body.pdf')
 COVER_PDF = os.path.join(OUTPUT_DIR, 'cover.pdf')

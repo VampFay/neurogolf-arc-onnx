@@ -7,15 +7,15 @@ Each solver:
 3. Emits an ONNX model (preferably with cost=1 exploit)
 """
 from __future__ import annotations
-from typing import Optional
+
 import numpy as np
-import onnx
 import onnx.helper as h
 from onnx import TensorProto
-from .solvers.base import Solver
+
 from . import arc_data
-from .constants import INPUT_NAME, OUTPUT_NAME, IO_SHAPE, MAX_GRID, NUM_COLORS
+from .constants import INPUT_NAME, MAX_GRID, NUM_COLORS, OUTPUT_NAME
 from .exploit_solvers import _make_model
+from .solvers.base import Solver
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -136,15 +136,15 @@ class RowMajoritySolver(Solver):
     def attempt(self, task):
         pairs = arc_data.get_pairs(task)
         for inp, out in pairs:
-            if inp.shape != out.shape: return None
+            if inp.shape != out.shape: return
             # Compute majority per row
             for r in range(inp.shape[0]):
                 row = inp[r]
                 colors, counts = np.unique(row, return_counts=True)
                 maj = int(colors[np.argmax(counts)])
-                if not np.all(out[r] == maj): return None
+                if not np.all(out[r] == maj): return
         # Too complex to ONNX-ify cheaply without learning the majority per row
-        return None
+        return
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -156,11 +156,11 @@ class SortRowsSolver(Solver):
     def attempt(self, task):
         pairs = arc_data.get_pairs(task)
         for inp, out in pairs:
-            if inp.shape != out.shape: return None
+            if inp.shape != out.shape: return
             for r in range(inp.shape[0]):
-                if not np.array_equal(np.sort(inp[r]), out[r]): return None
+                if not np.array_equal(np.sort(inp[r]), out[r]): return
         # TopK can sort, but it's complex. Skip for now.
-        return None
+        return
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -350,8 +350,6 @@ class PadOutputSolver(Solver):
             if not np.array_equal(out[:in_h0, :in_w0], inp): return None
             if not np.all(out[in_h0:, :] == 0): return None
             if not np.all(out[:, in_w0:] == 0): return None
-        pad_b = out_h0 - in_h0
-        pad_r = out_w0 - in_w0
         # First slice input to its actual size
         nodes = []
         nodes.append(h.make_node("Constant", [], ["cs"], value=h.make_tensor("csv", TensorProto.INT64, [4], [0,0,0,0])))

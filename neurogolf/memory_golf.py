@@ -3028,7 +3028,7 @@ class GolfCountDimSolver(Solver):
                     if N > MAX_GRID:
                         ok = False
                         break
-                    if N != int((inp == X).sum()):
+                    if int((inp == X).sum()) != N:
                         ok = False
                         break
                 if ok and any_nonempty:

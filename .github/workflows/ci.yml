@@ -5,11 +5,16 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
 
@@ -17,16 +22,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
         with:
-          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: pip install numpy onnx onnxruntime pytest ruff
+        run: uv sync --frozen --python ${{ matrix.python-version }}
 
       - name: Run Ruff lint checks
-        run: ruff check neurogolf tests
+        run: uv run --python ${{ matrix.python-version }} ruff check neurogolf tests
 
       - name: Run unit tests
-        run: python -m pytest -v
+        run: uv run --python ${{ matrix.python-version }} pytest -v

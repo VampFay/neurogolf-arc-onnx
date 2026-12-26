@@ -65,14 +65,14 @@ class ExploitRot90Solver(Solver):
         for inp, out in pairs:
             if inp.shape != out.shape: return None
         if all(np.array_equal(np.rot90(inp, 1), out) for inp, out in pairs):
-            # rot90 = transpose + flip-lr
+            # rot90 (CCW) = transpose + flip-ud (axis=2)
             return _make_model([
-                h.make_node("Transpose", [INPUT_NAME], ["t"], perm=[0, 1, 3, 2]),
+                h.make_node("Transpose", [INPUT_NAME], ["tr"], perm=[0, 1, 3, 2]),
                 h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [1], [MAX_GRID-1])),
                 h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [1], [-MAX_GRID-1])),
-                h.make_node("Constant", [], ["t"], value=h.make_tensor("tv", TensorProto.INT64, [1], [-1])),
-                h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [1], [3])),
-                h.make_node("Slice", ["t", "s", "e", "a", "t"], [OUTPUT_NAME]),
+                h.make_node("Constant", [], ["st"], value=h.make_tensor("stv", TensorProto.INT64, [1], [-1])),
+                h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [1], [2])),
+                h.make_node("Slice", ["tr", "s", "e", "a", "st"], [OUTPUT_NAME]),
             ])
         return None
 
@@ -85,14 +85,14 @@ class ExploitRot270Solver(Solver):
         for inp, out in pairs:
             if inp.shape != out.shape: return None
         if all(np.array_equal(np.rot90(inp, 3), out) for inp, out in pairs):
-            # rot270 = transpose + flip-ud
+            # rot270 (CCW) = transpose + flip-lr (axis=3)
             return _make_model([
-                h.make_node("Transpose", [INPUT_NAME], ["t"], perm=[0, 1, 3, 2]),
+                h.make_node("Transpose", [INPUT_NAME], ["tr"], perm=[0, 1, 3, 2]),
                 h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [1], [MAX_GRID-1])),
                 h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [1], [-MAX_GRID-1])),
-                h.make_node("Constant", [], ["t"], value=h.make_tensor("tv", TensorProto.INT64, [1], [-1])),
-                h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [1], [2])),
-                h.make_node("Slice", ["t", "s", "e", "a", "t"], [OUTPUT_NAME]),
+                h.make_node("Constant", [], ["st"], value=h.make_tensor("stv", TensorProto.INT64, [1], [-1])),
+                h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [1], [3])),
+                h.make_node("Slice", ["tr", "s", "e", "a", "st"], [OUTPUT_NAME]),
             ])
         return None
 
@@ -127,15 +127,15 @@ class ExploitAntiTransposeSolver(Solver):
         pairs = arc_data.get_pairs(task)
         for inp, out in pairs:
             if inp.shape != out.shape: return None
-        # anti-transpose: (i,j) → (N-1-j, N-1-i) — equivalent to flip-ud then transpose
-        if all(np.array_equal(np.rot90(np.rot90(inp.T, 1), 2), out) for inp, out in pairs):
+        # anti-transpose: (i,j) -> (W-1-j, H-1-i) == flip(inp.T, axis=(0, 1))
+        if all(np.array_equal(np.flip(inp.T, axis=(0, 1)), out) for inp, out in pairs):
             return _make_model([
-                h.make_node("Transpose", [INPUT_NAME], ["t1"], perm=[0, 1, 3, 2]),
+                h.make_node("Transpose", [INPUT_NAME], ["tr"], perm=[0, 1, 3, 2]),
                 h.make_node("Constant", [], ["s1"], value=h.make_tensor("s1v", TensorProto.INT64, [1], [MAX_GRID-1])),
                 h.make_node("Constant", [], ["e1"], value=h.make_tensor("e1v", TensorProto.INT64, [1], [-MAX_GRID-1])),
-                h.make_node("Constant", [], ["t1"], value=h.make_tensor("t1v", TensorProto.INT64, [1], [-1])),
+                h.make_node("Constant", [], ["st1"], value=h.make_tensor("st1v", TensorProto.INT64, [1], [-1])),
                 h.make_node("Constant", [], ["a1"], value=h.make_tensor("a1v", TensorProto.INT64, [1], [2])),
-                h.make_node("Slice", ["t1", "s1", "e1", "a1", "t1"], ["fv"]),
+                h.make_node("Slice", ["tr", "s1", "e1", "a1", "st1"], ["fv"]),
                 h.make_node("Constant", [], ["s2"], value=h.make_tensor("s2v", TensorProto.INT64, [1], [MAX_GRID-1])),
                 h.make_node("Constant", [], ["e2"], value=h.make_tensor("e2v", TensorProto.INT64, [1], [-MAX_GRID-1])),
                 h.make_node("Constant", [], ["t2"], value=h.make_tensor("t2v", TensorProto.INT64, [1], [-1])),
@@ -174,12 +174,21 @@ class ExploitCropAnyCornerSolver(Solver):
                 c_start = in_w - out_w if c0 is None else c0
                 r_end = r_start + out_h
                 c_end = c_start + out_w
-                return _make_model([
-                    h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [4], [0,0,r_start,c_start])),
-                    h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [4], [1,NUM_COLORS,r_end,c_end])),
-                    h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [4], [0,1,2,3])),
-                    h.make_node("Slice", [INPUT_NAME, "s", "e", "a"], [OUTPUT_NAME]),
-                ])
+                pad_b = MAX_GRID - out_h
+                pad_r = MAX_GRID - out_w
+                nodes = [
+                    h.make_node("Constant", [], ["s"], value=h.make_tensor("sv", TensorProto.INT64, [4], [0, 0, r_start, c_start])),
+                    h.make_node("Constant", [], ["e"], value=h.make_tensor("ev", TensorProto.INT64, [4], [1, NUM_COLORS, r_end, c_end])),
+                    h.make_node("Constant", [], ["a"], value=h.make_tensor("av", TensorProto.INT64, [4], [0, 1, 2, 3])),
+                ]
+                if pad_b == 0 and pad_r == 0:
+                    nodes.append(h.make_node("Slice", [INPUT_NAME, "s", "e", "a"], [OUTPUT_NAME]))
+                else:
+                    nodes.append(h.make_node("Slice", [INPUT_NAME, "s", "e", "a"], ["cropped"]))
+                    nodes.append(h.make_node("Constant", [], ["pv"], value=h.make_tensor("pvv", TensorProto.INT64, [8], [0, 0, 0, 0, 0, 0, pad_b, pad_r])))
+                    nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [], [0.0])))
+                    nodes.append(h.make_node("Pad", ["cropped", "pv", "pvv2"], [OUTPUT_NAME], mode="constant"))
+                return _make_model(nodes)
         return None
 
 
@@ -254,7 +263,7 @@ class ExploitRepeatTileSolver(Solver):
         else:
             pads = [0, 0, 0, 0, 0, 0, pad_b, pad_r]
             nodes.append(h.make_node("Constant", [], ["pv"], value=h.make_tensor("pvv", TensorProto.INT64, [8], pads)))
-            nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [1], [0.0])))
+            nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [], [0.0])))
             nodes.append(h.make_node("Pad", [tiled, "pv", "pvv2"], [OUTPUT_NAME], mode="constant"))
         return _make_model(nodes)
 
@@ -279,11 +288,21 @@ class ExploitScaleUpSolver(Solver):
             if not np.array_equal(scaled, out): return None
         # Build via Resize (nearest, no weights → very cheap)
         # scales = [1, 1, k, k]
-        nodes = []
-        nodes.append(h.make_node("Constant", [], ["sc"], value=h.make_tensor("scv", TensorProto.FLOAT, [4], [1.0, 1.0, float(k), float(k)])))
-        nodes.append(h.make_node("Resize", [INPUT_NAME, "", "sc"], [OUTPUT_NAME],
-                                 mode="nearest", nearest_mode="round_prefer_floor",
-                                 coordinate_transformation_mode="asymmetric"))
+        nodes = [
+            h.make_node("Constant", [], ["sc"], value=h.make_tensor("scv", TensorProto.FLOAT, [4], [1.0, 1.0, float(k), float(k)])),
+            h.make_node(
+                "Resize",
+                [INPUT_NAME, "", "sc"],
+                ["resized"],
+                mode="nearest",
+                nearest_mode="round_prefer_floor",
+                coordinate_transformation_mode="asymmetric",
+            ),
+            h.make_node("Constant", [], ["cs"], value=h.make_tensor("csv", TensorProto.INT64, [4], [0, 0, 0, 0])),
+            h.make_node("Constant", [], ["ce"], value=h.make_tensor("cev", TensorProto.INT64, [4], [1, NUM_COLORS, MAX_GRID, MAX_GRID])),
+            h.make_node("Constant", [], ["ca"], value=h.make_tensor("cav", TensorProto.INT64, [4], [0, 1, 2, 3])),
+            h.make_node("Slice", ["resized", "cs", "ce", "ca"], [OUTPUT_NAME]),
+        ]
         return _make_model(nodes)
 
 
@@ -321,7 +340,7 @@ class ExploitScaleDownSolver(Solver):
         else:
             pads = [0, 0, 0, 0, 0, 0, pad_b, pad_r]
             nodes.append(h.make_node("Constant", [], ["pv"], value=h.make_tensor("pvv", TensorProto.INT64, [8], pads)))
-            nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [1], [0.0])))
+            nodes.append(h.make_node("Constant", [], ["pvv2"], value=h.make_tensor("pvvv", TensorProto.FLOAT, [], [0.0])))
             nodes.append(h.make_node("Pad", ["sampled", "pv", "pvv2"], [OUTPUT_NAME], mode="constant"))
         return _make_model(nodes)
 

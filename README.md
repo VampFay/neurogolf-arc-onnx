@@ -71,9 +71,7 @@ scripts/                    # Pipeline & report scripts
 ├── session7_detectors.py   # Border, center, count detectors
 ├── llm_dsl_solver.py       # DSL synthesis driver
 ├── validate_and_optimize.py # Pre-submit validation
-├── memory_golf_optimize.py # int8 quantization + attr stripping
-├── gen_charts.py           # Matplotlib chart generation
-└── gen_report.py           # PDF report generation
+└── memory_golf_optimize.py # int8 quantization + attr stripping
 
 tests/                      # Unit tests (pytest)
 ├── test_solvers_and_scorer.py
@@ -104,11 +102,11 @@ data/                       # Research and benchmark results
 ```bash
 git clone https://github.com/VampFay/neurogolf-arc-onnx.git
 cd neurogolf-arc-onnx
-pip install numpy onnx onnxruntime pytest ruff
+uv sync
 
 # Run lint and unit tests
-ruff check neurogolf tests
-pytest -v
+uv run ruff check neurogolf tests
+uv run pytest -v
 
 # Run the full pipeline (requires ARC-AGI training JSONs in data/arc_agi/data/training)
 python -m neurogolf.aggressive_pipeline

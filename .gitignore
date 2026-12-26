@@ -14,7 +14,7 @@ skills/
 # ONNX model files (large, regenerable)
 *.onnx
 
-# Data files (large, not needed in repo)
+# ARC-AGI dataset & competition downloads (fetch separately)
 data/arc_agi/
 data/arc_repo.zip
 data/topics/
@@ -25,37 +25,26 @@ data/rules_*.json
 data/comp_*.json
 data/codebase_audit.json
 
+# Intermediate results (keep only final)
+data/*_results.json
+!data/final_comprehensive_results.json
+data/llm_solvers/
+
 # Logs and temp
 *.log
 /tmp/
 .tool-results/
+tool-results/
 
-# OS
+# OS & IDE
 .DS_Store
 Thumbs.db
-
-# IDE
 .vscode/
 .idea/
 
 # Security — never commit screenshots or credentials
 upload/
 .env
-
-# Tool results
-tool-results/
-
-# ARC-AGI training data (download separately)
-data/arc_agi/
-data/topics/
-data/arc_repo.zip
-
-# Intermediate results (keep only final)
-data/*_results.json
-!data/final_comprehensive_results.json
-
-# LLM solver intermediates
-data/llm_solvers/
 
 # Iterative/debug scripts
 scripts/direct_solvers_batch*
@@ -70,7 +59,7 @@ scripts/inspect_*
 scripts/analyze_*
 scripts/audit_*
 
-# Duplicate/optimized submission
+# Duplicate/optimized submission archives
 download/submission_optimized.zip
 download/README.md
 *.zip

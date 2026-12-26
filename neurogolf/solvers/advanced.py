@@ -412,7 +412,7 @@ class ConcatRepeatSolver(Solver):
                 if direction is None:
                     direction = "rows"
                     K = K_candidate
-                elif direction != "rows" or K != K_candidate:
+                elif direction != "rows" or K_candidate != K:
                     return None
             elif H_in == H_out and W_out > W_in:
                 if not np.array_equal(out[:, :W_in], inp):
@@ -423,7 +423,7 @@ class ConcatRepeatSolver(Solver):
                 if direction is None:
                     direction = "cols"
                     K = K_candidate
-                elif direction != "cols" or K != K_candidate:
+                elif direction != "cols" or K_candidate != K:
                     return None
             else:
                 return None

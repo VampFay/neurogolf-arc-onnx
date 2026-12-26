@@ -46,4 +46,6 @@ BANNED_OPS = {"Loop", "Scan", "NonZero", "Unique", "Script", "Function"}
 #   cost=10000-> score=15.81
 def score(cost: int) -> float:
     import math
+    if cost <= 0:
+        return 1.0
     return max(1.0, 25.0 - math.log(cost))

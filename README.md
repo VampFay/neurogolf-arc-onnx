@@ -1,4 +1,4 @@
-# NeuroGolf 2026 Championship
+# NeuroGolf ARC-ONNX
 
 [![CI](https://github.com/VampFay/neurogolf-arc-onnx/actions/workflows/ci.yml/badge.svg)](https://github.com/VampFay/neurogolf-arc-onnx/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
